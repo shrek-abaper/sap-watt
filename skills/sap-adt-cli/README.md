@@ -292,7 +292,7 @@ SAP_PASSWORD="secret" sap-adt configure --profile dev \
 | Flag | Config field (profile scope preferred) | Default | Commands unlocked |
 |------|-------------|---------|-------------------|
 | `--allow-write` | `allow_write` | false | `write-source`, `activate` |
-| `--allow-transport` | `allow_transport` | false | `create-transport`, `release-transport` |
+| `--allow-transport` | `allow_transport` | false | `create-transport`, `update-transport`, `remove-tr-object`, `delete-transport`, `release-transport` |
 | `--allow-debug` (1.6.1+) | `allow_debug` (profile-only) | false | `debug serve/breakpoint/listen/attach/step/continue` |
 
 For an existing, approved non-production profile:
@@ -373,6 +373,9 @@ At runtime, CI can instead provide the password per profile via
 | `get-transport <TRKORR>` | Request/task metadata and deduplicated objects |
 | `transport diff <TRKORR> [--max-objects N] [--context N]` | Object differences; default 50 objects; missing snapshots/baselines are evidence gaps, exit 1 |
 | `create-transport --package <DEVCLASS> --description "<DESC>" --ref <object-uri>` | Create transport via CreateCorrectionRequest *(allow_transport + confirm each time)*; package + object REF required; `$TMP` creates a local request; real-verified on Basis 7.56 (2026-09-17) |
+| `update-transport <TRKORR> [--description D] [--long-description-file F] [--owner U] [--target T] [--cts-project P] [--dry-run] [--yes]` | Update request/task description, owner, or request target/CTS project; separate action groups and readback *(allow_transport + confirm each time)* |
+| `remove-tr-object <TRKORR> --object PGMID:TYPE:NAME[:POSITION] ... [--dry-run] [--yes]` | Remove object entries from a request/task without deleting repository objects; use the Task number for task entries; positions are resolved from GET and partial results are reported *(allow_transport + confirm each time)* |
+| `delete-transport <TRKORR> [--dry-run] [--yes]` | Delete a request or task and verify absence; CTS restrictions apply; unknown outcome must be checked manually *(allow_transport + confirm each time)* |
 | `release-transport <TRKORR> [--yes]` | Release transport — irreversible *(allow_transport + confirm each time)* |
 | `transport ping` | ADT connectivity check for transport collection (plain text) |
 | `transport collect <TRKORR> [--output-dir DIR] [--verbose]` | Read-only collection of a TR's object list + sources into `review_package/` (`manifest.json` + `sources/`); `--legacy-config` explicitly opts into the deprecated plaintext collector config |
@@ -447,7 +450,7 @@ In transaction `SICF`, activate the following service paths:
 |---|---|
 | All read commands | Role `SAP_ADT_BASE` — or manually: `S_ADT_RES` (ADT resource access) + `S_RFC` (ADT function groups) |
 | `write-source`, `activate` | `S_DEVELOP` with `ACTVT=02` on the relevant object types |
-| `create-transport`, `release-transport` | `S_CTS_ADMI` or equivalent transport authorization |
+| `create-transport`, `update-transport`, `remove-tr-object`, `delete-transport`, `release-transport` | `S_CTS_ADMI` or equivalent transport authorization |
 | `list-transports` | Covered by `SAP_ADT_BASE` — no additional authorization needed |
 
 ---

@@ -75,10 +75,10 @@ _LIST_KEY = {"fields":"fields","objects":"objects","rows":"rows",
 # environment inference (loose substring): prd/prod->prd, qas/qa->qas, else dev
 ```
 
-83 Click commands, 11 parser modules, 26 error codes. `check_contract.py`
+86 Click commands, 11 parser modules, 26 error codes. `check_contract.py`
 asserts all four tables stay aligned with SKILL.md and fails CI on drift.
 
-## 3. Fourteen verified protocol facts (S/4HANA 2021 / Basis 7.56)
+## 3. Fifteen verified protocol facts (S/4HANA 2021 / Basis 7.56)
 
 Canonical copy in `skills/sap-adt-cli/references/adt_api.md` (dated old→new table, with the
 write-side "2xx ≠ completed" and read-side "empty ≠ absent" rules) and
@@ -98,6 +98,7 @@ write-side "2xx ≠ completed" and read-side "empty ≠ absent" rules) and
 12. Create transport: ASX `CreateCorrectionRequest` at `POST /cts/transports` (`DATA{DEVCLASS,REQUEST_TEXT,REF,OPERATION=I}`, Accept text/plain); the old `cts.transport.request+xml` document → 400. CLI `--package`/`--ref` required; REF mandatory-ness and real-package behavior unprobed.
 13. Type group source: `GET /sap/bc/adt/typegroups/groups/{name}/source/main` → 404 on DEV and QAS; `GET /sap/bc/adt/ddic/typegroups/{name}/source/main` → 200 text/plain (matches discovery root). Coverage checked only the root, and no fixture/test existed; fixed 2026-10-28.
 14. Package contents: pre-encoding `parent_name` with `quote(name, safe="")` and then passing it through the params dict double-encodes it (`$TMP` → `%2524TMP`); the server returns 200 with an empty body (seen as PARSE_FAILED). Pass the raw name and let the HTTP client encode once. Fixed 2026-10-28.
+15. Transport update/delete/object-removal: `PUT/DELETE /cts/transportrequests/{TRKORR}` with TM XML + CSRF; default save is full (echo unchanged target/project/long text), owner/target/project use root `tm:useraction` actions, and `removeobject` deletes E071 entries (not repository objects) with `tm:position`. Live-verified on DEV 2026-12-03: request/task long text, request/task DELETE + absence readback, owner/target action paths (same-value writes), rejected CTS-project write, and task-owned E071 removal + readback. A PUT error is followed by one readback. Not verified: real owner/target change, CTS-project success path, multi-object partial failure on SAP.
 
 ## 4. Remaining engineering backlog (three items)
 

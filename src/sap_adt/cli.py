@@ -2616,6 +2616,134 @@ def create_transport_cmd(package, description, ref, yes):
     _output(handlers.create_transport(package, description, ref))
 
 
+@cli.command("update-transport", help_group=_TRANSPORT_HELP, help_order=42,
+             short_help="[WRITE] Update a request/task attribute.")
+@click.argument("trkorr")
+@click.option("--description", default=None, help="Replace the short description")
+@click.option("--long-description-file", default=None,
+              type=click.Path(exists=True, dir_okay=False),
+              help="UTF-8 file containing the replacement long description")
+@click.option("--owner", default=None, help="New owner SAP user ID")
+@click.option("--target", default=None,
+              help="New target system; empty string attempts no/local target")
+@click.option("--cts-project", default=None,
+              help="New CTS project ID; empty string clears it")
+@click.option("--dry-run", is_flag=True, default=False,
+              help="Read current state and show the planned change; no write")
+@click.option("--yes", is_flag=True, default=False,
+              help="Skip confirmation prompt. Use only in trusted automation.")
+def update_transport_cmd(trkorr, description, long_description_file, owner,
+                         target, cts_project, dry_run, yes):
+    """Update one transport request/task action group.
+
+    Short and long descriptions may be updated together. Owner, target and
+    CTS project are separate actions and cannot be combined with each other
+    or with description updates in one invocation. Target and CTS project
+    apply to requests only. Every write requires allow_transport and fresh
+    confirmation; readback verifies the resulting value.
+    """
+    config = _load_config()
+    _require_config(config)
+    _require_transport_write(config)
+
+    long_description = None
+    if long_description_file:
+        try:
+            with open(long_description_file, encoding="utf-8-sig") as stream:
+                long_description = stream.read()
+        except (OSError, UnicodeError) as exc:
+            _gate(errors.BAD_REQUEST,
+                  f"Cannot read --long-description-file: {exc}")
+
+    preview = [
+        "Action      : Update transport request/task",
+        f"TRKORR      : {trkorr}",
+    ]
+    if description is not None:
+        preview.append(f"Description : {description}")
+    if long_description is not None:
+        preview.append(f"Long text   : replace from {long_description_file} "
+                       f"({len(long_description)} characters)")
+    if owner is not None:
+        preview.append(f"Owner       : {owner}")
+    if target is not None:
+        preview.append(f"Target      : {target or '(empty/local)'}")
+    if cts_project is not None:
+        preview.append(f"CTS project : {cts_project or '(clear)'}")
+    if not dry_run:
+        _confirm_change(preview, yes=yes)
+
+    result = handlers.update_transport(
+        trkorr, description=description, long_description=long_description,
+        owner=owner, target=target, cts_project=cts_project, dry_run=dry_run)
+    _output(result)
+
+
+@cli.command("remove-tr-object", help_group=_TRANSPORT_HELP, help_order=43,
+             short_help="[WRITE] Remove object entries from a request/task.")
+@click.argument("trkorr")
+@click.option("--object", "object_specs", multiple=True, required=True,
+              help="Object entry PGMID:TYPE:NAME[:POSITION]; repeat for a list")
+@click.option("--dry-run", is_flag=True, default=False,
+              help="Validate membership and preview resolved positions; no write")
+@click.option("--yes", is_flag=True, default=False,
+              help="Skip confirmation prompt. Use only in trusted automation.")
+def remove_transport_object_cmd(trkorr, object_specs, dry_run, yes):
+    """Remove E071 object records from a request/task, not the ABAP object.
+
+    Every entry must currently belong to TRKORR. Positions are resolved from
+    the current GET when omitted; duplicates require an explicit position.
+    The batch is not atomic: readback reports deleted and remaining entries,
+    and any partial/unknown outcome is WRITE_INCOMPLETE.
+    """
+    config = _load_config()
+    _require_config(config)
+    _require_transport_write(config)
+    if not dry_run:
+        _confirm_change([
+            "Action  : Remove object entries from transport request/task",
+            f"TRKORR  : {trkorr}",
+            "Objects : " + ", ".join(object_specs),
+            "Note    : This removes transport object records, not repository objects.",
+        ], yes=yes)
+    result = handlers.remove_transport_objects(
+        trkorr, list(object_specs), dry_run=dry_run)
+    if result.is_error:
+        code = result.error_code or errors.SERVER_ERROR
+        _emit_error(errors.decision(
+            code, result.text, http_status=result.http_status,
+            hint=result.hint, data=result.data))
+    _output(result)
+
+
+@cli.command("delete-transport", help_group=_TRANSPORT_HELP, help_order=44,
+             short_help="[WRITE] Delete a transport request or task.")
+@click.argument("trkorr")
+@click.option("--dry-run", is_flag=True, default=False,
+              help="Preflight read only; no delete request")
+@click.option("--yes", is_flag=True, default=False,
+              help="Skip confirmation prompt. Use only in trusted automation.")
+def delete_transport_cmd(trkorr, dry_run, yes):
+    """Delete a request/task after CTS checks and verify absence by readback.
+
+    Requires allow_transport and fresh confirmation. Released, referenced or
+    locked requests may be rejected by SAP. An unknown outcome is reported as
+    WRITE_INCOMPLETE and must be checked in SE09/SE10; do not retry blindly.
+    """
+    config = _load_config()
+    _require_config(config)
+    _require_transport_write(config)
+    if not dry_run:
+        _confirm_change([
+            "Action  : Delete transport request/task",
+            f"TRKORR  : {trkorr}",
+            "WARNING : SAP CTS may reject deletion if released, locked, "
+            "referenced or not owned by the current user.",
+        ], yes=yes)
+    result = handlers.delete_transport(trkorr, dry_run=dry_run)
+    _output(result)
+
+
 @cli.command("release-transport", help_group=_TRANSPORT_HELP, help_order=50,
              short_help="[IRREVERSIBLE] Release a transport request.")
 @click.argument("trkorr")

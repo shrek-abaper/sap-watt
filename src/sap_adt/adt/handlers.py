@@ -1540,6 +1540,408 @@ def _valid_trkorr(trkorr: str) -> bool:
     return len(t) == 10 and t[0].isalpha() and t[1:].isalnum()
 
 
+_TRANSPORT_MEDIA_TYPE = "application/vnd.sap.adt.transportorganizer.v1+xml"
+
+
+def _read_transport_resource(trkorr: str):
+    if not _valid_trkorr(trkorr):
+        raise ValueError(f"Invalid transport number: {trkorr}")
+    number = trkorr.upper()
+    resp = make_adt_request(
+        f"{_base()}/sap/bc/adt/cts/transportrequests/{_enc(number)}",
+        extra_headers={"Accept": _TRANSPORT_MEDIA_TYPE},
+    )
+    return resp, parse_records.parse_transport_resource(resp.content, number)
+
+
+def _transport_save_xml(current: dict, *, description: str,
+                        long_description: str) -> bytes:
+    tag = "task" if current["kind"] == "task" else "request"
+    lines = long_description.split("\n") if long_description else []
+    line_xml = "".join(
+        f'<tm:long_desc_line tm:long_desc_text="{_xattr(line)}" />'
+        for line in lines
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm">'
+        f'<tm:{tag} tm:number="{_xattr(current["trkorr"])}" '
+        f'tm:desc="{_xattr(description)}" '
+        f'tm:target="{_xattr(current["target"])}" '
+        f'tm:cts_project="{_xattr(current["cts_project"])}">'
+        f'<tm:long_desc>{line_xml}</tm:long_desc>'
+        f'</tm:{tag}></tm:root>'
+    ).encode("utf-8")
+
+
+def _transport_update_incomplete(number: str, detail: str) -> AdtResult:
+    return AdtResult(
+        text=f"Transport {number} update outcome is unverified: {detail}",
+        is_error=True, error_code=errors.WRITE_INCOMPLETE,
+        hint="Inspect the request in SE09/SE10 before repeating the update; "
+             "do not retry blindly.",
+    )
+
+
+def update_transport(trkorr: str, *, description: Optional[str] = None,
+                     long_description: Optional[str] = None,
+                     owner: Optional[str] = None,
+                     target: Optional[str] = None,
+                     cts_project: Optional[str] = None,
+                     dry_run: bool = False) -> AdtResult:
+    try:
+        if description is not None and not description.strip():
+            raise ValueError("Transport description cannot be empty")
+        if owner is not None and not owner.strip():
+            raise ValueError("Transport owner cannot be empty")
+        if all(v is None for v in (description, long_description, owner,
+                                   target, cts_project)):
+            raise ValueError("Specify at least one transport field to update")
+        action_groups = sum((
+            description is not None or long_description is not None,
+            owner is not None,
+            target is not None,
+            cts_project is not None,
+        ))
+        if action_groups > 1:
+            raise ValueError(
+                "Description/long-description, owner, target and CTS project "
+                "are separate update actions; specify only one group per call"
+            )
+
+        try:
+            resp, current = _read_transport_resource(trkorr)
+        except AdtHttpError as e:
+            if _transport_absent_error(e):
+                return _transport_not_found(e)
+            raise
+        if current["kind"] == "task" and (target is not None or cts_project is not None):
+            raise ValueError("Target and CTS project can only be changed on a request")
+        changes = {}
+        if description is not None:
+            changes["description"] = description
+        if long_description is not None:
+            changes["long_description"] = long_description
+        if owner is not None:
+            changes["owner"] = owner.strip().upper()
+        if target is not None:
+            changes["target"] = target
+        if cts_project is not None:
+            changes["cts_project"] = cts_project
+
+        if dry_run:
+            return _structured(
+                "records", {"transport": current},
+                {"type": "transport", "name": current["trkorr"]},
+                raw=resp.text,
+                meta={"dry_run": True, "action": "update",
+                      "changes": changes},
+            )
+
+        expected = dict(current)
+        expected.update(changes)
+        if owner is not None:
+            body = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" '
+                f'tm:number="{_xattr(current["trkorr"])}" '
+                f'tm:targetuser="{_xattr(expected["owner"])}" '
+                'tm:useraction="changeowner"/>'
+            ).encode("utf-8")
+        elif target is not None:
+            body = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" '
+                f'tm:number="{_xattr(current["trkorr"])}" '
+                'tm:useraction="changetarget">'
+                f'<tm:request tm:number="{_xattr(current["trkorr"])}" '
+                f'tm:target="{_xattr(expected["target"])}"/>'
+                '</tm:root>'
+            ).encode("utf-8")
+        elif cts_project is not None:
+            body = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" '
+                f'tm:number="{_xattr(current["trkorr"])}" '
+                'tm:useraction="changeproject">'
+                f'<tm:request tm:number="{_xattr(current["trkorr"])}" '
+                f'tm:cts_project="{_xattr(expected["cts_project"])}"/>'
+                '</tm:root>'
+            ).encode("utf-8")
+        else:
+            body = _transport_save_xml(
+                current,
+                description=expected["description"],
+                long_description=expected["long_description"],
+            )
+        headers = {"Accept": _TRANSPORT_MEDIA_TYPE,
+                   "Content-Type": _TRANSPORT_MEDIA_TYPE}
+        if resp.headers.get("ETag"):
+            headers["If-Match"] = resp.headers["ETag"]
+        # A failed PUT is not proof that nothing changed (the save branch
+        # updates several fields in sequence). Always read back once; the
+        # readback decides between "SAP rejected, nothing changed" and an
+        # unverified/partial outcome.
+        put_error = None
+        try:
+            make_adt_request(
+                f"{_base()}/sap/bc/adt/cts/transportrequests/"
+                f"{_enc(current['trkorr'])}",
+                method="PUT", data=body, extra_headers=headers,
+            )
+        except Exception as e:
+            put_error = e
+
+        try:
+            read_resp, after = _read_transport_resource(current["trkorr"])
+        except Exception as e:
+            return _transport_update_incomplete(
+                current["trkorr"],
+                f"{put_error or 'write'}; readback failed: {e}")
+        fully_applied = all(
+            after.get(field) == expected[field] for field in changes)
+        if fully_applied:
+            # Readback confirms every requested value even if the PUT errored.
+            return _structured(
+                "records", {"transport": after},
+                {"type": "transport", "name": after["trkorr"]},
+                raw=read_resp.text,
+                meta={"dry_run": False, "action": "update",
+                      "changed_fields": sorted(changes), "verified": True,
+                      **({"put_error": str(put_error)} if put_error is not None else {})},
+            )
+        nothing_changed = all(
+            after.get(field) == current.get(field) for field in changes)
+        if put_error is not None and nothing_changed:
+            # Readback proves the rejected call changed nothing.
+            return _err(put_error)
+        return _transport_update_incomplete(
+            current["trkorr"],
+            f"{put_error or 'write accepted'}; readback shows "
+            f"{'no' if nothing_changed else 'partial'} change")
+    except Exception as e:
+        return _err(e)
+
+
+def _object_position_key(position: str) -> str:
+    value = (position or "").strip()
+    return str(int(value)) if value.isdigit() else value.upper()
+
+
+def _select_transport_objects(current: dict, specs) -> list[dict]:
+    if not specs:
+        raise ValueError("Specify at least one --object PGMID:TYPE:NAME[:POSITION]")
+    selected = []
+    seen = set()
+    for spec in specs:
+        parts = (spec or "").split(":")
+        if len(parts) not in (3, 4) or not all(p.strip() for p in parts[:3]):
+            raise ValueError(
+                f"Invalid object spec {spec!r}; expected PGMID:TYPE:NAME[:POSITION]")
+        pgmid, obj_type, name = (p.strip().upper() for p in parts[:3])
+        position = parts[3].strip() if len(parts) == 4 else None
+        matches = [
+            obj for obj in current["objects"]
+            if (obj["pgmid"].upper(), obj["type"].upper(), obj["name"].upper())
+            == (pgmid, obj_type, name)
+        ]
+        if position is not None:
+            wanted_position = _object_position_key(position)
+            matches = [obj for obj in matches
+                       if _object_position_key(obj["position"]) == wanted_position]
+        if not matches:
+            where = f" at position {position}" if position else ""
+            task_hint = (
+                " If the entry belongs to a task inside this request, rerun "
+                "with that task number."
+                if current["kind"] == "request" else ""
+            )
+            raise ValueError(
+                f"Object {pgmid}:{obj_type}:{name}{where} is not assigned "
+                f"to {current['trkorr']}.{task_hint}")
+        if len(matches) > 1:
+            raise ValueError(
+                f"Object {pgmid}:{obj_type}:{name} has multiple entries; "
+                "specify the required :POSITION")
+        obj = matches[0]
+        identity = (obj["pgmid"], obj["type"], obj["name"], obj["position"])
+        if identity in seen:
+            raise ValueError(f"Duplicate object selection: {spec}")
+        seen.add(identity)
+        selected.append(obj)
+    return selected
+
+
+def _transport_remove_body(trkorr: str, objects: list[dict]) -> bytes:
+    entries = "".join(
+        '<tm:abap_object '
+        f'tm:pgmid="{_xattr(o["pgmid"])}" '
+        f'tm:type="{_xattr(o["type"])}" '
+        f'tm:name="{_xattr(o["name"])}" '
+        f'tm:position="{_xattr(o["position"])}"/>'
+        for o in objects
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" '
+        f'tm:number="{_xattr(trkorr)}" tm:useraction="removeobject">'
+        f'<tm:request>{entries}</tm:request></tm:root>'
+    ).encode("utf-8")
+
+
+def remove_transport_objects(trkorr: str, object_specs, *,
+                             dry_run: bool = False) -> AdtResult:
+    try:
+        try:
+            resp, current = _read_transport_resource(trkorr)
+        except AdtHttpError as e:
+            if _transport_absent_error(e):
+                return _transport_not_found(e)
+            raise
+        selected = _select_transport_objects(current, object_specs)
+    except Exception as e:
+        return _err(e)
+
+    number = current["trkorr"]
+    if dry_run:
+        return _structured(
+            "records", {"transport": current, "remove_objects": selected},
+            {"type": "transport", "name": number}, raw=resp.text,
+            meta={"dry_run": True, "action": "remove-object"},
+        )
+
+    headers = {"Accept": _TRANSPORT_MEDIA_TYPE,
+               "Content-Type": _TRANSPORT_MEDIA_TYPE}
+    if resp.headers.get("ETag"):
+        headers["If-Match"] = resp.headers["ETag"]
+    put_error = None
+    try:
+        make_adt_request(
+            f"{_base()}/sap/bc/adt/cts/transportrequests/{_enc(number)}",
+            method="PUT", data=_transport_remove_body(number, selected),
+            extra_headers=headers,
+        )
+    except Exception as e:
+        put_error = e
+
+    try:
+        _, after = _read_transport_resource(number)
+    except Exception as e:
+        return AdtResult(
+            text=f"Object removal readback failed for {number}: {e}",
+            is_error=True, error_code=errors.WRITE_INCOMPLETE,
+            data={"trkorr": number, "requested": selected,
+                  "deleted": None, "remaining": None},
+            hint="Deletion state is unknown. Read the request in SE09/SE10 "
+                 "before retrying; do not repeat the whole list blindly.",
+        )
+
+    remaining = []
+    deleted = []
+    for obj in selected:
+        still_present = any(
+            (now["pgmid"], now["type"], now["name"], now["position"])
+            == (obj["pgmid"], obj["type"], obj["name"], obj["position"])
+            for now in after["objects"]
+        )
+        (remaining if still_present else deleted).append(obj)
+
+    data = {"trkorr": number, "deleted": deleted, "remaining": remaining}
+    if not remaining:
+        return _structured(
+            "scalar", data, {"type": "transport", "name": number},
+            meta={"action": "remove-object", "verified": True,
+                  **({"put_error": str(put_error)} if put_error else {})},
+        )
+    if not deleted and put_error is not None:
+        decision = errors.classify(put_error)
+        return AdtResult(
+            text=decision.message, is_error=True, error_code=decision.code,
+            http_status=decision.http_status, hint=decision.hint, data=data,
+        )
+    return AdtResult(
+        text=f"Partial or unverified object removal for {number}: "
+             f"{len(deleted)} removed, {len(remaining)} remain",
+        is_error=True, error_code=errors.WRITE_INCOMPLETE, data=data,
+        hint="Some object records may have been removed. Inspect "
+             "data.deleted/data.remaining and SE09/SE10 before retrying only "
+             "the remaining entries.",
+    )
+
+
+def _transport_absent_error(exc: AdtHttpError) -> bool:
+    return exc.status == 404 or (
+        exc.status == 400 and "does not exist in system" in str(exc).lower()
+    )
+
+
+def _transport_not_found(exc: AdtHttpError) -> AdtResult:
+    return AdtResult(
+        text=str(exc), is_error=True, error_code=errors.OBJECT_NOT_FOUND,
+        http_status=404, hint=errors.DEFAULT_HINTS[errors.OBJECT_NOT_FOUND],
+    )
+
+
+def delete_transport(trkorr: str, *, dry_run: bool = False) -> AdtResult:
+    try:
+        resp, current = _read_transport_resource(trkorr)
+    except AdtHttpError as e:
+        return _transport_not_found(e) if _transport_absent_error(e) else _err(e)
+    except Exception as e:
+        return _err(e)
+
+    number = current["trkorr"]
+    if dry_run:
+        return _structured(
+            "records", {"transport": current},
+            {"type": "transport", "name": number}, raw=resp.text,
+            meta={"dry_run": True, "action": "delete"},
+        )
+
+    try:
+        make_adt_request(
+            f"{_base()}/sap/bc/adt/cts/transportrequests/{_enc(number)}",
+            method="DELETE", extra_headers={"Accept": "application/*"},
+        )
+    except Exception as e:
+        return AdtResult(
+            text=f"Delete outcome for transport {number} is unknown: {e}",
+            is_error=True, error_code=errors.WRITE_INCOMPLETE,
+            hint="The delete request may have reached SAP. Verify the request "
+                 "in SE09/SE10 before retrying; do not delete it again blindly.",
+        )
+
+    try:
+        _read_transport_resource(number)
+    except AdtHttpError as e:
+        if _transport_absent_error(e):
+            return _structured(
+                "scalar", {"trkorr": number, "deleted": True},
+                {"type": "transport", "name": number},
+                meta={"action": "delete", "verified": True},
+            )
+        return AdtResult(
+            text=f"Delete readback for transport {number} failed: {e}",
+            is_error=True, error_code=errors.WRITE_INCOMPLETE,
+            hint="The delete response was accepted but absence could not be "
+                 "verified. Inspect SE09/SE10; do not retry blindly.",
+        )
+    except Exception as e:
+        return AdtResult(
+            text=f"Delete readback for transport {number} failed: {e}",
+            is_error=True, error_code=errors.WRITE_INCOMPLETE,
+            hint="The delete response was accepted but absence could not be "
+                 "verified. Inspect SE09/SE10; do not retry blindly.",
+        )
+
+    return AdtResult(
+        text=f"Transport {number} still exists after DELETE",
+        is_error=True, error_code=errors.WRITE_INCOMPLETE,
+        hint="Deletion was not verified. Inspect the request and SAP CTS "
+             "messages in SE09/SE10; do not retry blindly.",
+    )
+
+
 def transport_preflight(trkorr: str) -> tuple[AdtResult, dict | None]:
     """Read a single request: existence, owner, current status."""
     if not _valid_trkorr(trkorr):

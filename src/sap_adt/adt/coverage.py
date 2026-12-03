@@ -95,6 +95,9 @@ COMMAND_CAPABILITIES: "OrderedDict[str, list[str]]" = OrderedDict([
     ("get-version-source", _OO + _PROG + _FUGR + _DDL),
     ("diff-versions", _OO + _PROG + _FUGR + _DDL),
     ("create-transport", ["/sap/bc/adt/cts/transports"]),
+    ("update-transport", ["/sap/bc/adt/cts/transportrequests"]),
+    ("remove-tr-object", ["/sap/bc/adt/cts/transportrequests"]),
+    ("delete-transport", ["/sap/bc/adt/cts/transportrequests"]),
     ("release-transport", ["/sap/bc/adt/cts/transports"]),
     ("write-source", _OO + _PROG + _FUGR + _DDL + _NEW_TEXT),
     ("activate", _OO + _PROG + _FUGR + _DDL + _NEW_TEXT + _NEW_XML +

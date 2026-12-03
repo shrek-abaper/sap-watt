@@ -145,6 +145,14 @@ class SapClientParameterTests(unittest.TestCase):
         self.assertEqual(req["params"], {"foo": "bar", "sap-client": "100"})
         self.assertEqual(req["headers"]["x-csrf-token"], "TOKEN-1")
 
+    def test_delete_fetches_and_sends_csrf_token(self):
+        client_module.make_adt_request(URL, method="DELETE")
+
+        self.assertEqual(len(self._csrf_calls()), 1)
+        req = self._business_calls()[0].kwargs
+        self.assertEqual(req["method"], "DELETE")
+        self.assertEqual(req["headers"]["x-csrf-token"], "TOKEN-1")
+
     # --- Test 6: 403 + CSRF retry keeps the parameters --------------------
 
     def test_csrf_retry_refetches_with_sap_client_and_preserves_params(self):

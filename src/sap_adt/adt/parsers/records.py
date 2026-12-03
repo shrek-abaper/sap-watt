@@ -113,6 +113,65 @@ def parse_single_request(payload: bytes) -> dict:
     }
 
 
+def parse_transport_resource(payload: bytes, trkorr: str) -> dict:
+    """Parse one request/task resource for mutation readback.
+
+    A task GET includes its parent request and the task at root level, so the
+    expected number selects the correct element instead of always taking the
+    first ``tm:request`` (as the legacy list-shaped parser does).
+    """
+    root = parse_xml(payload)
+    wanted = (trkorr or "").upper()
+    element = next(
+        (el for el in root.iter()
+         if localname(el.tag) in ("request", "task")
+         and (attr(el, "number") or "").upper() == wanted),
+        None,
+    )
+    if element is None:
+        raise ParseError(f"transport resource {wanted} missing from response")
+
+    long_desc = next(
+        (child for child in element if localname(child.tag) == "long_desc"),
+        None,
+    )
+    lines = []
+    if long_desc is not None:
+        lines = [
+            attr(line, "long_desc_text") or ""
+            for line in long_desc
+            if localname(line.tag) == "long_desc_line"
+        ]
+        if not lines and (long_desc.text or "").strip():
+            lines = [long_desc.text.strip()]
+
+    objects = [
+        {
+            "pgmid": attr(child, "pgmid") or "",
+            "type": attr(child, "type") or "",
+            "name": attr(child, "name") or "",
+            "position": attr(child, "position") or "",
+        }
+        for child in element
+        if localname(child.tag) == "abap_object"
+    ]
+
+    status = (attr(element, "status") or "").upper() or None
+    return {
+        "kind": localname(element.tag),
+        "trkorr": attr(element, "number"),
+        "parent": attr(element, "parent") or "",
+        "owner": attr(element, "owner"),
+        "description": attr(element, "desc") or "",
+        "status": status,
+        "status_text": attr(element, "status_text") or STATUS_TEXT.get(status, status),
+        "target": attr(element, "target") or "",
+        "cts_project": attr(element, "cts_project") or "",
+        "long_description": "\n".join(lines),
+        "objects": objects,
+    }
+
+
 def parse_release_report(payload: bytes) -> dict:
     """POST .../{trkorr}/newreleasejobs release check reports."""
     root = parse_xml(payload)

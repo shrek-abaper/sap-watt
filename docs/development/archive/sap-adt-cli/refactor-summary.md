@@ -33,10 +33,10 @@ DEV system with read-only calls and an offline golden test suite.
 | 10 — docs | `f42bc09` + this commit | empty-root-tree false negative; docs moved inside the skill dir; inward-only link + cross-doc number assertions in check_contract | link checker green |
 
 Tests: **293** (2026-09-17; was 232 at batch 5). CI also runs
-`python tests/check_contract.py` (26 codes / 83 commands / 15 kinds /
-68 command→kind declarations).
+`python tests/check_contract.py` (26 codes / 86 commands / 15 kinds /
+71 command→kind declarations).
 
-## Fourteen verified ADT protocol facts (not in SAP's public documentation)
+## Fifteen verified ADT protocol facts (not in SAP's public documentation)
 
 Capture system: S/4HANA 2021 / SAP_BASIS 7.56, client 400.
 Canonical copy: `skills/sap-adt-cli/references/adt_api.md` (dated old→new table plus the
@@ -151,6 +151,22 @@ could only be learned by probing a live system.
     empty body** (reported as `PARSE_FAILED`) even though the package has
     29 KB of contents. Pass the raw name and let the HTTP client encode it
     once. Reproduced on DEV and QAS. CLI fixed 2026-10-28.
+15. **Transport update/delete** — `PUT` and `DELETE`
+    `/cts/transportrequests/{TRKORR}` with the transport-organizer XML type
+    and CSRF. The default PUT is a full save (unchanged target/CTS
+    project/long text must be echoed); owner, target and CTS project use
+    root `tm:useraction` values `changeowner`, `changetarget` and
+    `changeproject`. DELETE delegates to `TR_DELETE_COMM` and a missing
+    request is HTTP 400 "does not exist in system". **Live-verified on DEV
+    2026-12-03 on dedicated requests: request long text, owner and target
+    action paths (same-value writes), request and task DELETE with absence
+    readback, task description/long text, and a rejected CTS-project write
+    (HTTP 400 "project piece list is missing"; no CTS project exists on DEV).
+    A PUT error is followed by one readback. Separately, `removeobject` was
+    live-verified by removing a disposable program's E071 entry from task
+    `ECDK945087` and reading back an empty list; task-owned entries require
+    the task number. Real owner/target changes, the CTS-project success
+    path and a multi-object partial SAP failure remain unverified.**
 
 ## Command × real-machine verification matrix (34 commands)
 

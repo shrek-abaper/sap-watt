@@ -1,5 +1,30 @@
 # Changelog
 
+## CLI 1.6.8 / plugin/docs 1.3.9 — 2026-12-03
+
+- Add controlled transport mutation commands for requests and tasks:
+  `update-transport` changes short/long description, owner, target or CTS
+  project in separate action groups; `delete-transport` deletes and verifies
+  absence; `remove-tr-object` removes E071 object records from a request/task
+  without deleting repository objects.
+- Require `allow_transport` plus fresh confirmation for every mutation.
+  Description saves are read-modify-write and preserve unchanged target, CTS
+  project and long text. Object removal validates membership and position
+  against current GET; task-owned entries must use the task number.
+- Extend shared ADT CSRF handling to DELETE. Every update/delete/removal is
+  read back: rejected-but-unchanged writes return the SAP error, fully applied
+  writes are verified even after a transport error, and partial or unknown
+  outcomes use `WRITE_INCOMPLETE`. Object-removal errors retain
+  `data.deleted`/`data.remaining`; no automatic blind retry is performed.
+- DEV 7.56 live verification covered request/task long descriptions, owner and
+  target action paths with same-value writes, request/task deletion and
+  absence readback, a rejected CTS-project write (no CTS project exists), and
+  single-object E071 removal from a task. All dedicated probes and a disposable
+  program were cleaned up. Real owner/target changes, the CTS-project success
+  path and multi-object partial SAP failure remain unverified.
+- Offline verification: 659 Python tests, command/output contract, generated
+  runtime snapshots, 32 npm installer tests and website documentation tests.
+
 ## CLI 1.6.7 / plugin/docs 1.3.8 — 2026-11-28
 
 - Introduce **Watt — Power your SAP Engineering**, an independent engineering

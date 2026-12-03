@@ -245,10 +245,10 @@ Errors on stderr: `{ "ok": false, …, "error": {"code","message","http_status",
 | `fields` | get-table, get-structure | `{fields:[{name,type,length,decimals,is_key,not_null}]}` (S/4 DDL: length null for element refs, listed in `meta.unparsed_types`; no description key) |
 | `objects` | search-object, get-package, where-used | `{objects:[{name,type,uri,package,description}]}`; where-used may add optional `usage_line`/`usage_uri` |
 | `rows` | run-sql, odata-read --entity-set | `{columns:[{name,type}], rows:[[…]]}`; OData adds budgets, returned/limit_reached/truncated and non-followed pagination |
-| `records` | list-transports, get-transport | list: `{transports:[{trkorr,description,status,status_text,owner,target,tasks}]}`; detail: `{transport,objects}` |
+| `records` | list-transports, get-transport, update-transport, remove-tr-object (dry-run) | list: `{transports:[{trkorr,description,status,status_text,owner,target,tasks}]}`; detail: `{transport,objects}`; update/dry-run: `{transport}` plus `meta.changes`/`verified`; removal dry-run adds `remove_objects` |
 | `findings` | syntax-check, check-source, run-unit-test, run-atc | `{findings:[{severity,text,line,uri}]}`; candidate check adds `status:passed/failed/unavailable`, source URI/hash/reports; Unit adds `test_classes`, `summary`, `evidence_gaps`; alerts retain kind/details/stack |
 | `dumps` | get-dump | `{id,uri,detail_available,fallback,header,termination,sections,text,source,stack,evidence_gaps}`; unsupported detail falls back to ST22 |
-| `scalar` | get-type-info, get-transaction, create-object, get-definition, write-definition, delete-object, apply-change-set, get-function-signature, get-rap srvb, odata-read metadata | object dictionary; creation has plan/create/readback/outcome; binding has services/status/evidence_gaps |
+| `scalar` | get-type-info, get-transaction, create-object, get-definition, write-definition, delete-object, delete-transport, remove-tr-object, apply-change-set, get-function-signature, get-rap srvb, odata-read metadata | object dictionary; creation has plan/create/readback/outcome; binding has services/status/evidence_gaps; verified transport deletion returns `{trkorr,deleted:true}`; object removal returns `{trkorr,deleted:[…],remaining:[…]}` with the same lists on partial-failure errors; dry-runs return `records` |
 | `capabilities` | discovery | `{collections:[{href,title,content_types}]}` (Atom discovery; use `credentials doctor --coverage` for the command matrix) |
 | `feeds` | list-feeds, query-feed | `{title,entries:[{id,title,summary,content_uri,links,schema}],next_uri}`; schema only in catalog entries |
 | `versions` | get-versions | `{versions:[{version,is_active,content_uri,transports,history_uri,source_uri,part}],streams,evidence_gaps}` |
@@ -295,6 +295,10 @@ Click usage errors are **plain text** (also exit 2 — distinguish by content).
 suitable resource" is `BAD_REQUEST`); non-CSRF 403 is `AUTH_FAILED`.
 
 ## Command index
+
+Transport mutations `update-transport`, `remove-tr-object` and
+`delete-transport` require CLI **1.6.8+**; verify the available entry's version
+before using them and do not retry them through an older compatible CLI.
 
 | Command | One-liner | kind |
 |---|---|---|
@@ -365,6 +369,9 @@ suitable resource" is `BAD_REQUEST`); non-CSRF 403 is `AUTH_FAILED`.
 | `write-source <TYPE> <N> --file F [--part P] [--create-part] [--check-before-write] [--group G] [--transport T] [--activate] [--dry-run] [--expect-baseline-sha256 H] [--expect-content-sha256 H] [--expect-plan-sha256 H] [--yes]` | baseline→diff/confirm→parent LOCK→baseline re-check→optional candidate check/include generation→PUT/readback→UNLOCK→optional parent activation/readback; non-main --yes also requires the plan hash | write |
 | `activate <TYPE> <N> [--group G] [--yes]` | `?method=activate`; no lock/shared session needed, succeeds in a separate process (real-verified Basis 7.56) | gated |
 | `create-transport --package P --description D --ref URI [--yes]` | CreateCorrectionRequest ASX (`DEVCLASS`+`REF` required, `$TMP`=local); real-verified Basis 7.56, 2026-09-17 | gated |
+| `update-transport <TRKORR> [--description D] [--long-description-file F] [--owner U] [--target T] [--cts-project P] [--dry-run] [--yes]` | Request or Task; short/long description may change together; owner/target/CTS project are separate action groups and cannot be combined; target/CTS project are request-only; full current values are echoed for save and every change is read back; a PUT error is followed by one readback (all applied = verified with `meta.put_error`, none applied = the SAP rejection, partial/unknown = `WRITE_INCOMPLETE`); empty `--target`/`--cts-project` attempts local/clear and SAP validates | records |
+| `remove-tr-object <TRKORR> --object PGMID:TYPE:NAME[:POSITION] (repeatable) [--dry-run] [--yes]` | Remove E071 object records, not repository objects; pass the **Task number** for entries under a task. Every entry is validated against the current GET and omitted positions are resolved; duplicates require `:POSITION`. Batch is non-atomic; readback reports `deleted`/`remaining`, partial or unknown outcome is `WRITE_INCOMPLETE` | records\|scalar |
+| `delete-transport <TRKORR> [--dry-run] [--yes]` | Request or Task; CTS status/ownership/lock/reference checks may reject; DELETE then independent absence readback; unknown outcome is `WRITE_INCOMPLETE`, never an automatic retry | records\|scalar |
 | `release-transport <TRKORR> [--dry-run] [--yes]` | release with TRSTATUS readback (2s poll, 120s); dry-run = preflight only | gated |
 | `transport ping\|collect` | transport utilities (read-only): ping = ADT connectivity (plain text); collect = TR object list + sources into `review_package/` (manifest schema unchanged from tr_collector; `--legacy-config` explicitly opts into the old plaintext collector config — never implicit) | — |
 
@@ -449,7 +456,7 @@ abapGit endpoint is guessed or ordinary ADT source relabelled as its serializati
   complete environment connection.
 - `run-sql` blocks non-SELECT DML before sending (`DML_REJECTED`, exit 3).
 - Verified write-source (`--dry-run`, `--expect-*-sha256`, JSON `write` result) requires CLI **1.6.2+**; older runtimes reject these options — ask before upgrading.
-- write-source always unlocks (`_action=UNLOCK`, handle via query) in `finally`; a failed/unknown unlock never masks the primary error and never yields success. It binds target/client/user, object, TR, baseline and upload sha256 (canonical: UTF-8, LF, trailing blanks/empty lines removed); `--yes` skips only the prompt. Unattended: `--dry-run` → review diff → `--yes --expect-baseline-sha256 <baseline> --expect-content-sha256 <content>`. No retry, no rollback write. release-transport cannot be undone. **Write-side 2xx = "accepted" only** — release/activate/unlock need independent readback (**references/adt_api.md** top rule); foreign-context unlock is a silent 200 no-op.
+- write-source always unlocks (`_action=UNLOCK`, handle via query) in `finally`; a failed/unknown unlock never masks the primary error and never yields success. It binds target/client/user, object, TR, baseline and upload sha256 (canonical: UTF-8, LF, trailing blanks/empty lines removed); `--yes` skips only the prompt. Unattended: `--dry-run` → review diff → `--yes --expect-baseline-sha256 <baseline> --expect-content-sha256 <content>`. No retry, no rollback write. release-transport cannot be undone. update-transport uses read-modify-write for description saves and verifies requested values; remove-tr-object validates E071 membership/positions and reports deleted/remaining entries after readback; delete-transport verifies absence and reports `WRITE_INCOMPLETE` when the outcome is unknown or still visible. **Write-side 2xx = "accepted" only** — release/activate/unlock/update/delete need independent readback (**references/adt_api.md** top rule); foreign-context unlock is a silent 200 no-op.
 - Debugger cleanup uses detachDebugger, not termination; existing execution
   may proceed. Owner death cannot safely recover SAP context. Inspect ADT/Basis
   if cleanup is unconfirmed; never infer rollback or kill a recorded PID.

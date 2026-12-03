@@ -111,6 +111,7 @@ real DEV system (old value → new value; fixtures under `tests/fixtures/`):
 | 12 | Create transport | `POST /cts/transports` with CT `application/vnd.sap.cts.transport.request+xml` and a `<cts:transportRequest><cts:attributes>` (category/owner/description/target) body → **400** `ExceptionDataTypeNotFound` "No data type found in content type …" | `POST /cts/transports`, CT `application/vnd.sap.as+xml; charset=UTF-8; dataname=com.sap.adt.CreateCorrectionRequest`, Accept `text/plain`, ASX body `DATA{DEVCLASS,REQUEST_TEXT,REF,OPERATION=I}`; 200 body `/com.sap.cts/object_record/<TRKORR>`; read back `GET /cts/transportrequests/<TRKORR>` (`tm:status` D). CLI fixed 2026-09-17 (`create-transport --package/--description/--ref`, all required; `--category` removed) | 2026-09-17 |
 | 13 | Type group source | GET `/typegroups/groups/{name}/source/main` → **404** `ExceptionResourceNotFound` (both DEV and QAS, Basis 7.56) | GET `/ddic/typegroups/{name}/source/main` → **200** `text/plain`; discovery declares the resource root as `/sap/bc/adt/ddic/typegroups`. `doctor --coverage` checked the correct root but not the sub-path, so it masked this. CLI fixed 2026-10-28 (handler + this table); the command had no fixture/test before | 2026-10-28 |
 | 14 | Package contents | `parent_name` pre-encoded with `quote(name, safe="")` and then sent through the params dict → double-encoded (`$TMP` → `%2524TMP`); server answers **200 with an empty body**, which surfaced as `PARSE_FAILED` for a package with 29 KB of contents | Pass the raw package name as the `parent_name` param and let the HTTP client encode it once; `POST /repository/nodestructure` then returns the ASX tree. Measured on DEV and QAS (the same empty-body response was reproduced with the pre-encoded name on both). CLI fixed 2026-10-28 | 2026-10-28 |
+| 15 | Transport update/delete | No CLI mutation beyond create/release; community clients disagreed on payload shape and DELETE CSRF handling | `PUT/DELETE /cts/transportrequests/{TRKORR}` with TM XML and CSRF. Default PUT saves request/task data; `changeowner`, `changetarget` and `changeproject` are root `tm:useraction` values. DELETE delegates to `TR_DELETE_COMM`. **Live-verified on DEV 7.56 (2026-12-03): short/long description PUT, task description/long text, owner and target action paths (same-value writes), request and task DELETE with absence readback, a rejected CTS-project write, and removal of a task-owned E071 object entry.** A CTS project could not be set because none exists on DEV; see the update/delete section for the exact scope | 2026-12-03 |
 
 Also verified: `/ddic/tables/{n}/source/main` and
 `/ddic/structures/{n}/source/main` return CDS-style DDL
@@ -421,6 +422,99 @@ CreateCorrectionRequest form above (`--package`/`--ref` required,
 byte-identical to the live 200 probe; an end-to-end second creation was
 not run to avoid a second probe request.
 
+### Update or delete a transport request/task (Basis 7.56)
+
+```http
+PUT /sap/bc/adt/cts/transportrequests/{TRKORR}
+Content-Type: application/vnd.sap.adt.transportorganizer.v1+xml
+Accept: application/vnd.sap.adt.transportorganizer.v1+xml
+x-csrf-token: <token>
+If-Match: <ETag from GET>
+```
+
+The default `save` branch updates short/long description and, for requests,
+target/CTS project. It is a **full save**, not a PATCH: read the current
+resource first and echo unchanged `tm:desc`, `tm:target`, `tm:cts_project`
+and long description. Use `<tm:request>` for a request and `<tm:task>` for a
+task. Long-description lines are attributes, not text nodes:
+
+```xml
+<tm:long_desc>
+  <tm:long_desc_line tm:long_desc_text="first line"/>
+  <tm:long_desc_line tm:long_desc_text="second line"/>
+</tm:long_desc>
+```
+
+Independent action forms:
+
+- Owner: root `tm:number`, `tm:targetuser`, `tm:useraction="changeowner"`;
+  no nested request is required.
+- Target: root `tm:useraction="changetarget"` plus
+  `<tm:request tm:number="…" tm:target="…"/>`.
+- CTS project: root `tm:useraction="changeproject"` plus
+  `<tm:request tm:number="…" tm:cts_project="…"/>`.
+
+GET a task number returns the parent request and the task at root level;
+select the element whose `tm:number` equals the requested task. Target and
+CTS project changes are request-only.
+
+```http
+DELETE /sap/bc/adt/cts/transportrequests/{TRKORR}
+Accept: application/*
+x-csrf-token: <token>
+```
+
+Object entries can be removed **without deleting the ABAP repository object**:
+
+```xml
+<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm"
+         tm:number="ECDK945087" tm:useraction="removeobject">
+  <tm:request>
+    <tm:abap_object tm:pgmid="R3TR" tm:type="PROG"
+                    tm:name="ZWATT_RM_222004" tm:position="000001"/>
+  </tm:request>
+</tm:root>
+```
+
+The controller reads `iv_tm_root-request-request_data-objects`, locks
+`tm:number`, loops over the entries and calls
+`TR_DELETE_COMM_OBJECT_KEYS`. The wrapper element is always `tm:request`,
+even when `tm:number` is a **task**; task-owned entries must be addressed by
+task number. `tm:position` is required and comes from GET. The loop is not
+atomic, and an E071 lookup without `TRKORR` makes client-side membership and
+position validation essential. CLI readback reports `deleted`/`remaining`.
+
+Live-verified on DEV 2026-12-03: a disposable program's E071 entry was
+removed from task `ECDK945087`, readback showed no remaining entry, and the
+task/request were then deleted. Passing the parent request number for a
+task-owned entry is rejected before PUT; use the task number.
+
+The controller obtains a CTS lock when `lockhandle` is absent and calls
+`TR_DELETE_COMM`; released, locked, referenced, non-owned or unauthorized
+requests can be rejected. A successful DELETE is not completion: GET the
+resource again. Missing requests are reported as **HTTP 400** with
+“does not exist in system” (also handle 404). Any unknown outcome or
+still-visible resource is `WRITE_INCOMPLETE`; do not retry automatically.
+
+**A failed PUT is not proof that nothing changed** (the `save` branch
+updates several fields in sequence). Always read back once after a PUT
+error: every requested value present → verified success with `meta.put_error`;
+no requested value changed → the SAP rejection itself (`BAD_REQUEST` etc.);
+partial change or failed readback → `WRITE_INCOMPLETE`.
+
+Live-verified on DEV 7.56 (2026-12-03, dedicated requests, deleted after):
+
+- request: multi-line long text, owner, target, delete + absence readback;
+- task: description + multi-line long text, owner, delete + absence readback;
+- rejected CTS project write → HTTP 400 “Project … cannot be used (project
+  piece list is missing)”, readback unchanged → `BAD_REQUEST`.
+
+Limits of that probe: owner and target were written with their **current**
+values (only one target `ECQ` exists and no second owner was chosen), and no
+CTS project exists on DEV, so the CTS-project success path is unverified.
+The long-text file is taken literally: a trailing newline becomes an extra
+empty SAP line.
+
 ### Release transport (modern)
 
 ```http
@@ -470,5 +564,5 @@ Activate in transaction `SICF` before use:
 |---|---|
 | All read operations | `S_ADT_RES`, `S_RFC` (ADT function groups) — or role `SAP_ADT_BASE` |
 | `write-source`, `activate` | `S_DEVELOP` with `ACTVT=02` on relevant object types |
-| `create-transport`, `release-transport` | `S_CTS_ADMI` or equivalent transport authorization |
+| `create-transport`, `update-transport`, `delete-transport`, `release-transport` | `S_CTS_ADMI` or equivalent transport authorization; owner/target/project/delete checks are additionally enforced by CTS |
 | `list-transports` | Covered by `SAP_ADT_BASE` — no additional flag needed |

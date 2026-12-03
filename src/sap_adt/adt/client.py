@@ -202,10 +202,10 @@ def make_adt_request(
     if not config.verify_ssl:
         urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-    if method in ("POST", "PUT") and not _csrf_token:
+    if method in ("POST", "PUT", "DELETE") and not _csrf_token:
         _csrf_token = _fetch_csrf_token(url, config, request_params)
 
-    if method in ("POST", "PUT") and _csrf_token:
+    if method in ("POST", "PUT", "DELETE") and _csrf_token:
         headers["x-csrf-token"] = _csrf_token
 
     request_options = {}

@@ -251,7 +251,7 @@ SAP_PASSWORD="secret" sap-adt configure --profile dev \
 | 标志 | 配置字段（优先使用 profile 范围） | 默认值 | 解锁的命令 |
 |------|---------|--------|----------|
 | `--allow-write` | `allow_write` | false | `write-source`、`activate` |
-| `--allow-transport` | `allow_transport` | false | `create-transport`、`release-transport` |
+| `--allow-transport` | `allow_transport` | false | `create-transport`、`update-transport`、`remove-tr-object`、`delete-transport`、`release-transport` |
 | `--allow-debug`（1.6.1+） | `allow_debug`（仅 profile） | false | `debug serve/breakpoint/listen/attach/step/continue` |
 
 对已有且明确获准的非生产 profile，运行
@@ -327,6 +327,9 @@ CI 运行期也可以按 profile 直接提供口令：`SAP_ADT_<PROFILE>_PASSWOR
 | `get-transport <TRKORR>` | 请求/任务元数据和去重后的对象清单 |
 | `transport diff <TRKORR> [--max-objects N] [--context N]` | 比较传输对象，默认最多 50 个对象；缺少快照、基线等情况报告证据缺口并退出 1 |
 | `create-transport --package <DEVCLASS> --description "<DESC>" --ref <object-uri>` | 通过 CreateCorrectionRequest 创建传输请求 *（需 allow_transport + 每次确认）*；必须提供包与对象 REF；`$TMP` 创建本地请求；Basis 7.56 真机验证（2026-09-17） |
+| `update-transport <TRKORR> [--description D] [--long-description-file F] [--owner U] [--target T] [--cts-project P] [--dry-run] [--yes]` | 修改请求/Task 描述、所有者，或请求的目标系统/CTS 项目；动作分组互斥并回读验证 *（需 allow_transport + 每次确认）* |
+| `remove-tr-object <TRKORR> --object PGMID:TYPE:NAME[:POSITION] ... [--dry-run] [--yes]` | 从请求/Task 移除对象记录，不删除仓库对象；Task 下的条目需传 Task 号；position 由 GET 解析，部分失败会返回已删除/剩余清单 *（需 allow_transport + 每次确认）* |
+| `delete-transport <TRKORR> [--dry-run] [--yes]` | 删除请求或 Task 并回读确认不存在；受 CTS 状态、所有权、锁定和权限限制；结果未知时必须人工核查 *（需 allow_transport + 每次确认）* |
 | `release-transport <TRKORR> [--yes]` | 释放传输——不可逆 *（需 allow_transport + 每次确认）* |
 | `transport ping` | 传输采集的 ADT 连通性检查（纯文本输出） |
 | `transport collect <TRKORR> [--output-dir DIR] [--verbose]` | 只读采集 TR 的对象清单与源码到 `review_package/`（`manifest.json` + `sources/`）；`--legacy-config` 显式启用已弃用的明文采集器配置 |
@@ -399,7 +402,7 @@ sap-adt release-transport DEVK900001                           # 需 allow_trans
 |---|---|
 | 所有只读命令 | 角色 `SAP_ADT_BASE`——或手动授予：`S_ADT_RES`（ADT 资源访问）+ `S_RFC`（ADT 函数组） |
 | `write-source`、`activate` | `S_DEVELOP`（`ACTVT=02`，对应对象类型） |
-| `create-transport`、`release-transport` | `S_CTS_ADMI` 或等效传输权限 |
+| `create-transport`、`update-transport`、`remove-tr-object`、`delete-transport`、`release-transport` | `S_CTS_ADMI` 或等效传输权限 |
 | `list-transports` | `SAP_ADT_BASE` 已覆盖，无需额外权限 |
 
 ---

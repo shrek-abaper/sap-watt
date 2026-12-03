@@ -47,7 +47,9 @@ def operation(command, params=None):
     elif command in ("write-source", "write-definition", "create-object",
                      "delete-object", "activate", "apply-change-set"):
         kind, risk, approval = "source_write", "high", "fresh_confirmation"
-    elif command in ("create-transport", "release-transport"):
+    elif command in ("create-transport", "update-transport",
+                     "remove-tr-object", "delete-transport",
+                     "release-transport"):
         kind, risk, approval = "transport_write", "high", "fresh_confirmation"
     elif command.startswith("debug "):
         read = command in ("debug status", "debug stack", "debug vars")
