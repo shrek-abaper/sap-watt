@@ -7,25 +7,25 @@
       "status": "verified-local",
       "python_floor": "3.10",
       "installer": "packaging/windows/setup.iss (Inno Setup 6, per-user default)",
-      "notes": "CLI 1.6.7 Windows x64 runtime built with Windows Python 3.12 via WSL interop on 2026-11-27/28 UTC. Targeted Python regressions: 66 passed; Windows-local npm regressions: 43 passed, 6 platform-specific skips. Both built Python entries and isolated native npm entries passed installation, version/ownership and uninstall coexistence checks; diagnostic/debugger/execution cross-process smokes passed with generic source writes disabled. The desktop installer was built with verified official portable Inno Setup 6.7.4 and passed native PATH cleanup tests, silent per-user install in a Unicode/space path, same-version upgrade and uninstall; synthetic configuration and user PATH were preserved. Interactive wizard, actual PATH mutation, elevated installation, live Windows SAP access and live debugger attachment are unverified."
+      "notes": "CLI 1.6.8 Windows x64 runtime built with Windows Python 3.12 via WSL interop on 2026-12-03. Isolated sap-adt/sap-watt npm installs, version checks and both uninstall orders passed with the local ZIP; Windows-local npm regressions passed 43 with 6 platform-specific skips and 0 failures. The Inno Setup desktop installer was not rebuilt or verified for 1.6.8. No live Windows SAP access, graphical install or actual PATH mutation is certified."
     },
     "linux-x86_64": {
       "status": "verified-local",
       "python_floor": "3.10",
       "installer": "portable tar.gz (dist/runtime/sap-adt-<ver>-linux-x86_64.tar.gz)",
-      "notes": "CLI 1.6.7 verified on Ubuntu 24.04 glibc 2.39 (WSL2), 2026-11-27/28 UTC: 622 Python and 49 npm tests passed. Built-wheel and native npm checks passed for both entries, update ownership, configuration hints and uninstall coexistence; diagnostic/debugger/execution cross-process smokes keep generic source writes disabled. Clean public PyPI and npm installs, dependency resolution, real GitHub runtime downloads and update checks passed after publication. This branding release did not connect to SAP; see executor.md and core-workflows.md for historical DEV acceptance and evidence limits. Coverage and abaplint use supplied bound reports, not attested native instrumentation. glibc floor applies to other distros; do not generalize to musl/older glibc without a real build there. Live debugger attachment is unverified."
+      "notes": "CLI 1.6.8 verified on Ubuntu 24.04 glibc 2.39 (WSL2), 2026-12-03: 659 Python tests and 49 npm tests passed; both Python wheel entries passed smoke_python; native diagnostic/debugger/execution smokes passed. Linux and Windows isolated npm dual-entry install/version/uninstall checks passed. Public registry installs were not yet verified at build time. Live DEV transport mutation verification is recorded in the Skill and CHANGELOG; no live SAP access from this Linux native runtime or debugger attachment is claimed."
     },
     "darwin-aarch64": {
       "status": "verified-ci",
       "python_floor": "3.10",
       "installer": "portable tar.gz",
-      "notes": "Experimental CLI 1.6.7 macOS 15+ Apple Silicon runtime, verified 2026-11-27/28 UTC. Native macos-15 CI with Python 3.14 ran 622 Python tests (3 skips) and 49 npm tests (48 passed, 1 skip), passed both Python wheel checks, runtime build and isolated dual-entry npm diagnostic/debugger/execution cross-process smokes and uninstall coexistence: Actions run 46085176822, source 2fe398e9e4c1e178993e68841ac2862218881a33. Execution smokes keep generic source writes disabled. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
+      "notes": "Experimental CLI 1.6.8 macOS 15+ Apple Silicon runtime built and smoke-tested in native GitHub Actions on 2026-12-03; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47128579512, source d6b3d99f971518286e02a83e5eecef803710392f. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
     },
     "darwin-x86_64": {
       "status": "verified-ci",
       "python_floor": "3.10",
       "installer": "portable tar.gz",
-      "notes": "Experimental CLI 1.6.7 macOS 15+ Intel runtime, verified 2026-11-28 UTC. Native macos-15-intel CI with Python 3.14 ran 622 Python tests (3 skips) and 49 npm tests (48 passed, 1 skip), passed both Python wheel checks, runtime build and isolated dual-entry npm diagnostic/debugger/execution cross-process smokes and uninstall coexistence: Actions run 46085176822, source 2fe398e9e4c1e178993e68841ac2862218881a33. Execution smokes keep generic source writes disabled. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
+      "notes": "Experimental CLI 1.6.8 macOS 15+ Intel runtime built and smoke-tested in native GitHub Actions on 2026-12-03; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47128579512, source d6b3d99f971518286e02a83e5eecef803710392f. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
     }
   }
 }

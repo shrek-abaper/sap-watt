@@ -23,7 +23,12 @@
   program were cleaned up. Real owner/target changes, the CTS-project success
   path and multi-object partial SAP failure remain unverified.
 - Offline verification: 659 Python tests, command/output contract, generated
-  runtime snapshots, 32 npm installer tests and website documentation tests.
+  runtime snapshots, 49 Linux npm tests, 43 Windows npm passes (6 skips), and
+  website documentation tests. Linux/Windows native dual-entry npm installation
+  and uninstall coexistence passed; Linux diagnostic/debugger/execution smokes
+  passed. Both macOS targets passed native Actions build and install smoke
+  (run 47128579512). The Windows desktop installer was not rebuilt for 1.6.8;
+  public registry installs are verified separately after publication.
 
 ## CLI 1.6.7 / plugin/docs 1.3.8 — 2026-11-28
 
