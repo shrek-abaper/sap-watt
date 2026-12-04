@@ -79,9 +79,31 @@ def _transaction(root) -> dict:
     return data
 
 
+def _atom_feed(root) -> dict:
+    entries = []
+    for node in root:
+        if localname(node.tag) != "entry":
+            continue
+        entry = {}
+        for child in node:
+            name = localname(child.tag)
+            if name in ("id", "title", "updated"):
+                entry[name] = (child.text or "").strip()
+            elif name == "link":
+                entry.setdefault("links", []).append({
+                    "rel": child.get("rel"),
+                    "href": child.get("href"),
+                    "type": child.get("type"),
+                })
+        entries.append(entry)
+    return {"entries": entries}
+
+
 def parse(payload: bytes) -> dict:
     root = parse_xml(payload)
     tag = localname(root.tag)
+    if tag == "feed":
+        return _atom_feed(root)
     if tag == "wbobj" or tag == "domain":
         return _type_info(root)
     if tag == "objectProperties":

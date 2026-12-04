@@ -14,6 +14,9 @@ RESOURCES = {
     "srvd": ("ddic/srvd/sources", "SRVD/SRV", None),
     "srvb": ("businessservices/bindings", "SRVB/SVB",
              "application/vnd.sap.adt.businessservices.servicebinding.v2+xml"),
+    "ddlx": ("ddic/ddlx/sources", "DDLX/EX", None),
+    "drul": ("ddic/drul/sources", "DRUL/DRL", None),
+    "dtdc": ("ddic/dtdc/sources", "DTDC/DF", None),
 }
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 

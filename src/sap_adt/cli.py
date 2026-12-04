@@ -1289,6 +1289,25 @@ def unit_skeleton(name, output_file):
         _emit_error(errors.classify(exc))
 
 
+@unit_group.command("cds-dependencies")
+@click.argument("source_name")
+@click.option("--level", type=click.IntRange(1, 5), default=1, show_default=True)
+@click.option("--with-associations", is_flag=True)
+@click.option("--context-package", default=None)
+def unit_cds_dependencies_cmd(source_name, level, with_associations, context_package):
+    """Read CDS dependency/model data for DB test doubles."""
+    _output(handlers.cds_test_dependencies(
+        source_name, level=level, with_associations=with_associations,
+        context_package=context_package))
+
+
+@unit_group.command("test-double-data")
+@click.argument("source_name")
+def unit_test_double_data_cmd(source_name):
+    """Read CDS test-double definitions; no ABAP test code is generated or uploaded."""
+    _output(handlers.cds_test_double_data(source_name))
+
+
 def _fail_on_findings(result, threshold: str) -> None:
     if threshold == "never":
         return
@@ -1301,6 +1320,70 @@ def _fail_on_findings(result, threshold: str) -> None:
     ]
     if found:
         sys.exit(1)
+
+
+@cli.group("atc", help_group=_DIAGNOSIS_HELP, help_order=19,
+           short_help="Inspect ATC variants, checks, exemptions and results.")
+def atc_group():
+    """Read ATC governance metadata; running checks remains `run-atc`."""
+
+
+@atc_group.command("variants")
+@click.option("--pattern", default="*", show_default=True)
+@click.option("--max-items", type=click.IntRange(1, 5000), default=1000, show_default=True)
+def atc_variants_cmd(pattern, max_items):
+    """List check variants through the named-item catalog."""
+    from sap_adt.adt import governance
+    _output(governance.atc_variants(pattern, max_items))
+
+
+@atc_group.command("results")
+@click.option("--created-by", default="*", show_default=True)
+@click.option("--age-max", type=click.IntRange(1, 3650), default=3650, show_default=True)
+@click.option("--display-id", default=None)
+def atc_results_cmd(created_by, age_max, display_id):
+    """List historical ATC result summaries or read one display ID."""
+    from sap_adt.adt import governance
+    _output(governance.atc_results(created_by=created_by, age_max=age_max,
+                                   display_id=display_id))
+
+
+@atc_group.command("object")
+@click.argument("kind", type=click.Choice(["variant", "check", "category", "exemption"]))
+@click.argument("name")
+def atc_object_cmd(kind, name):
+    """Read one named CHKV/CHKO/CHKC/CHKE XML object."""
+    from sap_adt.adt import governance
+    _output(governance.atc_object(kind, name))
+
+
+@atc_group.command("variant-template")
+@click.argument("name")
+def atc_variant_template_cmd(name):
+    """Read the form template that enumerates checks and categories for a variant."""
+    from sap_adt.adt import governance
+    _output(governance.atc_variant_template(name))
+
+
+@cli.group("api-release", help_group=_SOURCE_HELP,
+           short_help="Read API release-state evidence.")
+def api_release_group():
+    """Inspect released APIs and the release-state catalog."""
+
+
+@api_release_group.command("get")
+@click.argument("object_uri")
+def api_release_get_cmd(object_uri):
+    """Read one API release document using a relative ADT object URI."""
+    from sap_adt.adt import governance
+    _output(governance.api_release(object_uri))
+
+
+@api_release_group.command("states")
+def api_release_states_cmd():
+    """List advertised API release states."""
+    from sap_adt.adt import governance
+    _output(governance.release_states())
 
 
 @cli.command("run-atc", help_group=_DIAGNOSIS_HELP, help_order=20,
@@ -1381,6 +1464,152 @@ def discovery_cmd(emit_markdown):
         _local_output({"artifact": emit_markdown}, f"Wrote generated endpoint table to {emit_markdown}")
         return
     _output(handlers.discovery())
+
+
+@cli.group("system", help_group=_DIAGNOSIS_HELP, help_order=75,
+           short_help="Read advertised SAP system information feeds.")
+def system_group():
+    """System information, installed components, clients and landscape."""
+
+
+@system_group.command("info")
+@click.argument("aspect", required=False, default="information",
+                type=click.Choice(["information", "components", "clients", "landscape"]))
+def system_info_cmd(aspect):
+    """Read one bounded Atom system feed (information by default)."""
+    _output(handlers.system_info(aspect))
+
+
+@cli.group("activation", help_group=_SOURCE_HELP,
+           short_help="Inspect inactive objects and activation evidence.")
+def activation_group():
+    """Read activation state; this group does not activate objects."""
+
+
+@activation_group.command("inactive")
+def activation_inactive_cmd():
+    """List objects with inactive versions."""
+    _output(handlers.list_inactive_objects())
+
+
+@activation_group.command("result")
+@click.argument("result_id")
+def activation_result_cmd(result_id):
+    """Read one activation result by its opaque result identifier."""
+    result = handlers.get_activation_result(result_id)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
+@cli.command("inspect-element", help_group=_SOURCE_HELP,
+             short_help="Resolve repository element properties and nested metadata.")
+@click.argument("path")
+@click.option("--type", "object_type", required=True, help="Repository type, e.g. CLAS/OC or VIEW/DV.")
+def inspect_element_cmd(path, object_type):
+    """Read elementInfo for a bare object name and repository type."""
+    _output(handlers.inspect_element(path, object_type))
+
+
+@cli.command("cds-dependencies", help_group=_SOURCE_HELP,
+             short_help="Read the CDS SQL dependency model and optional metrics.")
+@click.argument("source_name")
+@click.option("--metrics", is_flag=True, help="Include dependency metric entries when available.")
+@click.option("--related", is_flag=True, help="Read related CDS extension objects instead of SQL dependencies.")
+def cds_dependencies_cmd(source_name, metrics, related):
+    """Read direct/returned CDS dependency evidence; dynamic references are not ruled out."""
+    _output(handlers.cds_dependencies(source_name, add_metrics=metrics, related=related))
+
+
+@cli.command("object-relations", help_group=_SOURCE_HELP,
+             short_help="Read Relation Explorer used/using object networks or components.")
+@click.argument("aspect", type=click.Choice(["network", "components"]))
+@click.argument("uri")
+@click.option("--type", "object_type", required=True, help="ADT object type, e.g. CLAS/OC")
+@click.option("--name", required=True)
+@click.option("--context", type=click.Choice(["ENV", "WUL"]), default="ENV", show_default=True)
+def object_relations_cmd(aspect, uri, object_type, name, context):
+    """Run a bounded relation calculation; this does not prove dynamic references absent."""
+    from sap_adt.adt import object_relations
+    _output(object_relations.read(aspect, uri, object_type, name, context))
+
+
+@cli.group("runtime", help_group=_DIAGNOSIS_HELP, help_order=76,
+           short_help="Read SQLM, ABAP trace, ST05 and Cross Trace evidence.")
+def runtime_group():
+    """Read runtime performance evidence without starting or stopping traces."""
+
+
+@runtime_group.command("sqlm")
+@click.argument("source_name")
+@click.option("--object-type", default="PROG", show_default=True)
+@click.option("--max-markers", type=click.IntRange(1, 1000), default=100, show_default=True)
+def runtime_sqlm_cmd(source_name, object_type, max_markers):
+    """Read SQL Monitor aggregate markers for one source object."""
+    from sap_adt.adt import runtime_evidence
+    result = runtime_evidence.sqlm(source_name, object_type, max_markers=max_markers)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
+@runtime_group.command("abap-traces")
+def runtime_abap_traces_cmd():
+    """List advertised ABAP trace request entries."""
+    from sap_adt.adt import runtime_evidence
+    _output(runtime_evidence.abap_traces())
+
+
+@runtime_group.command("st05")
+@click.argument("aspect", type=click.Choice(["directory", "state"]))
+def runtime_st05_cmd(aspect):
+    """Read the ST05 analysis link or all advertised instance trace states."""
+    from sap_adt.adt import runtime_evidence
+    _output(runtime_evidence.st05(aspect))
+
+
+@runtime_group.command("cross")
+@click.argument("aspect", type=click.Choice(["traces", "activations", "components", "request-types"]))
+def runtime_cross_cmd(aspect):
+    """Read Cross Trace lists and catalogs."""
+    from sap_adt.adt import runtime_evidence
+    result = runtime_evidence.cross_trace(aspect)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
+@cli.command("get-text-elements", help_group=_SOURCE_HELP,
+             short_help="Read program, class or function-group text elements.")
+@click.argument("object_type", type=click.Choice(["program", "class", "function-group"]))
+@click.argument("object_name")
+@click.option("--max-chars", type=click.IntRange(1, 200000), default=100000,
+              show_default=True, help="Per-part source character budget.")
+def get_text_elements_cmd(object_type, object_name, max_chars):
+    """Read advertised text symbols, selection texts and other declared parts."""
+    result = handlers.get_text_elements(object_type, object_name, max_chars)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
+@cli.command("format-source", help_group=_SOURCE_HELP,
+             short_help="Format a local source buffer with SAP without saving it.")
+@click.option("--file", "source_file", required=True,
+              type=click.Path(exists=True, dir_okay=False))
+@click.option("--diff", "show_diff", is_flag=True, help="Return a unified diff instead of formatted source.")
+def format_source_cmd(source_file, show_diff):
+    """POST source text to Pretty Printer; no lock, object write or activation."""
+    with click.open_file(source_file, "r", encoding="utf-8") as handle:
+        source = handle.read()
+    _output(handlers.format_source(source, with_diff=show_diff))
+
+
+@cli.command("formatter-settings", help_group=_SOURCE_HELP,
+             short_help="Read ABAP Pretty Printer settings.")
+def formatter_settings_cmd():
+    """Read indentation and keyword style; this does not change settings."""
+    _output(handlers.formatter_settings())
 
 
 @cli.command("get-program", help_group=_SOURCE_HELP,
@@ -2123,7 +2352,9 @@ def _reviewed_mutation(builder, *, dry_run, expect_plan_sha256, yes):
 
 @cli.command("get-definition", help_group=_SOURCE_HELP,
              short_help="Read Domain/Data Element/SRVB XML metadata.")
-@click.argument("object_type", type=click.Choice(["domain", "data-element", "srvb"]))
+@click.argument("object_type", type=click.Choice([
+    "domain", "data-element", "srvb", "table-type", "ddlx", "drul", "dtdc",
+    "db-procedure-proxy", "ktd"]))
 @click.argument("object_name")
 def get_definition_cmd(object_type, object_name):
     """GET object metadata; scalar XML evidence, not a text-source endpoint."""
@@ -2220,7 +2451,7 @@ def delete_object_cmd(object_type, object_name, transport, group, **review):
 
 
 @cli.command("get-rap", help_group=_SOURCE_HELP,
-             short_help="Read CDS/BDEF/SRVD source or SRVB runtime evidence.")
+             short_help="Read CDS/RAP and related DDLX/DRUL/DTDC sources or SRVB evidence.")
 @click.argument("object_type", type=click.Choice(tuple(rap.RESOURCES)))
 @click.argument("object_name")
 def get_rap_cmd(object_type, object_name):
@@ -2539,6 +2770,16 @@ def config_data_compare(from_profile, to_profile, **options):
                                meta={"partial": bool(data["evidence_gaps"])}))
     if data["evidence_gaps"]:
         sys.exit(1)
+
+
+@cli.command("preview-data", help_group=_DATA_HELP,
+             short_help="Preview one CDS or DDIC object with a bounded SELECT.")
+@click.argument("kind", type=click.Choice(["cds", "ddic"]))
+@click.argument("object_name")
+@click.option("--top", type=click.IntRange(1, 100), default=20, show_default=True)
+def preview_data_cmd(kind, object_name, top):
+    """Read rows from one validated identifier; no arbitrary query or parameters."""
+    _output(handlers.preview_data(kind, object_name, top=top))
 
 
 @cli.command("run-sql", help_group=_DATA_HELP, help_order=10,

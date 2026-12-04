@@ -189,6 +189,302 @@ def get_package(package_name: str) -> AdtResult:
         return _err(e)
 
 
+SYSTEM_RESOURCES = {
+    "information": "system/information",
+    "components": "system/components",
+    "clients": "system/clients",
+    "landscape": "system/landscape/servers",
+}
+
+
+def system_info(aspect: str = "information") -> AdtResult:
+    """Read one advertised Atom system feed without enumerating user data."""
+    try:
+        resource = SYSTEM_RESOURCES[aspect]
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/{resource}",
+            extra_headers={"Accept": "application/atom+xml;type=feed"},
+        )
+        data = parse_scalar.parse(resp.content)
+        data["aspect"] = aspect
+        return _structured("scalar", data, _obj("system", aspect), raw=resp.text,
+                           meta={"row_count": len(data["entries"])})
+    except Exception as e:
+        return _err(e)
+
+
+def _element_info_node(node) -> dict:
+    attrs = _flat_attribs(node)
+    data = {
+        "name": attrs.get("name"),
+        "type": attrs.get("type"),
+        "uri": attrs.get("uri"),
+        "properties": {},
+        "documentation": None,
+        "elements": [],
+    }
+    for child in node:
+        tag = _tag_local(child)
+        if tag == "properties":
+            for entry in child:
+                if _tag_local(entry) != "entry":
+                    continue
+                key = _flat_attribs(entry).get("key")
+                if not key:
+                    continue
+                value = (entry.text or "").strip()
+                if key in data["properties"]:
+                    previous = data["properties"][key]
+                    if not isinstance(previous, list):
+                        previous = [previous]
+                    previous.append(value)
+                    data["properties"][key] = previous
+                else:
+                    data["properties"][key] = value
+        elif tag == "documentation" and data["documentation"] is None:
+            data["documentation"] = (child.text or "").strip()
+        elif tag == "elementInfo":
+            data["elements"].append(_element_info_node(child))
+    return data
+
+
+def _element_info_result(resp, obj_type: str, name: str, *, meta=None) -> AdtResult:
+    root = ET.fromstring(resp.content)
+    if _tag_local(root) != "elementInfo":
+        raise ParseError("expected an abapsource elementInfo document")
+    data = _element_info_node(root)
+    return _structured("scalar", data, _obj(obj_type, name), raw=resp.text, meta=meta)
+
+
+def inspect_element(path: str, object_type: str) -> AdtResult:
+    """Resolve repository element properties and nested element metadata."""
+    try:
+        if not path or not object_type:
+            raise ValueError("path and type are required")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/repository/informationsystem/elementinfo",
+            params={"path": path, "type": object_type},
+            extra_headers={"Accept": "application/vnd.sap.adt.elementinfo+xml, application/xml"},
+        )
+        return _element_info_result(resp, "element", path)
+    except Exception as e:
+        return _err(e)
+
+
+def cds_dependencies(source_name: str, *, add_metrics: bool = False,
+                     related: bool = False) -> AdtResult:
+    """Read CDS dependency metrics or related-object folders."""
+    try:
+        source_name = source_name.upper()
+        if related:
+            url = (f"{_base()}/sap/bc/adt/ddic/ddl/relatedObjects/entity/"
+                   f"{_enc(source_name.lower())}")
+            params = None
+            accept = "application/vnd.sap.adt.ddl.relatedObjects.v1+xml"
+        else:
+            url = f"{_base()}/sap/bc/adt/ddic/ddl/dependencies/graphdata"
+            params = {"ddlsourceName": source_name,
+                      "addMetrics": "true" if add_metrics else "false"}
+            accept = "application/vnd.sap.adt.ddl.SQLDependencyModel.v2+xml"
+        resp = make_adt_request(
+            url, params=params, extra_headers={"Accept": accept}, timeout=120,
+        )
+        result = _element_info_result(resp, "cds", source_name,
+                                     meta={"add_metrics": add_metrics, "related": related})
+        result.data["source_name"] = source_name
+        result.data["limitations"] = [
+            "dependency graph is bounded by the ADT response; dynamic references are not proven absent"]
+        return result
+    except Exception as e:
+        return _err(e)
+
+
+def cds_test_dependencies(source_name: str, *, level: int = 1,
+                          with_associations: bool = False,
+                          context_package: Optional[str] = None) -> AdtResult:
+    """Read ABAP Unit CDS DB-test-double dependency evidence."""
+    try:
+        source_name = source_name.upper()
+        params = {"ddlsourceName": source_name, "dependencyLevel": str(level),
+                  "withAssociations": "true" if with_associations else "false"}
+        if context_package:
+            params["contextPackage"] = context_package.upper()
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/aunit/dbtestdoubles/cds/dependencies",
+            params=params,
+            extra_headers={"Accept": "application/vnd.sap.adt.aunit.cds.dependencymodel.v1+xml"},
+            timeout=120,
+        )
+        result = _element_info_result(resp, "cds", source_name)
+        result.data["source_name"] = source_name
+
+        def check_errors(node):
+            if node["name"] == "CDSFRWK_ERRORS" or "CDSFRWK_ERRORS" in node["properties"]:
+                if node["properties"]:
+                    raise ValueError(str(node["properties"]))
+                raise ValueError("CDS dependency service reported CDSFRWK_ERRORS")
+            for child in node["elements"]:
+                check_errors(child)
+
+        check_errors(result.data)
+        return result
+    except Exception as e:
+        return _err(e)
+
+
+def cds_test_double_data(source_name: str) -> AdtResult:
+    """Read generated CDS test-double input data without generating ABAP."""
+    try:
+        source_name = source_name.upper()
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/testcodegen/dependencies/doubledata",
+            params={"ddlsourceName": source_name},
+            extra_headers={"Accept": "application/vnd.sap.adt.codegen.data.v1+xml"},
+            timeout=120,
+        )
+        root = ET.fromstring(resp.content)
+        doubles = []
+        methods = []
+        for node in root.iter():
+            if _tag_local(node) == "double":
+                attrs = _flat_attribs(node)
+                doubles.append({"name": attrs.get("double_name"),
+                                "type": attrs.get("double_type")})
+            elif _tag_local(node) == "testmethod":
+                attrs = _flat_attribs(node)
+                methods.append({"name": attrs.get("name"),
+                                "text": (node.text or "").strip() or None})
+        data = {"source_name": source_name, "doubles": doubles,
+                "test_methods": methods, "xml": resp.text, "evidence_gaps": []}
+        return _structured("scalar", data, _obj("cds-test-double", source_name),
+                           raw=resp.text, meta={"row_count": len(doubles)})
+    except Exception as e:
+        return _err(e)
+
+
+def list_inactive_objects() -> AdtResult:
+    """List objects with inactive versions; an empty list is valid evidence."""
+    try:
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/activation/inactiveobjects",
+            extra_headers={"Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml"},
+        )
+        root = ET.fromstring(resp.content)
+        objects = []
+        seen = set()
+        for node in root.iter():
+            if node is root:
+                continue
+            attrs = _flat_attribs(node)
+            if not attrs.get("name") and not attrs.get("uri"):
+                continue
+            identity = (attrs.get("uri"), attrs.get("type"), attrs.get("name"))
+            if identity in seen:
+                continue
+            seen.add(identity)
+            package = next((_flat_attribs(child).get("name") for child in node
+                            if _tag_local(child) == "packageRef"), None)
+            objects.append({
+                "name": attrs.get("name"),
+                "type": attrs.get("type"),
+                "uri": attrs.get("uri"),
+                "description": attrs.get("description"),
+                "package": package,
+            })
+        return _structured("objects", {"objects": objects}, _obj("activation", "inactive"),
+                           raw=resp.text, meta={"row_count": len(objects)})
+    except Exception as e:
+        return _err(e)
+
+
+def get_activation_result(result_id: str) -> AdtResult:
+    """Read one opaque activation result; no retry or activation replay."""
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", result_id):
+            raise ValueError("result_id must be an ADT activation result identifier")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/activation/results/{_enc(result_id)}",
+            extra_headers={"Accept": "application/xml"},
+        )
+        parsed = parse_activation_response(resp.text)
+        data = {"result_id": result_id, "xml": resp.text, **parsed}
+        gaps = ["activation result XML could not be parsed"] if parsed["unparsed"] else []
+        data["evidence_gaps"] = gaps
+        return _structured("scalar", data, _obj("activation-result", result_id),
+                           raw=resp.text, meta={"partial": bool(gaps)})
+    except Exception as e:
+        return _err(e)
+
+
+def get_text_elements(object_type: str, object_name: str,
+                     max_chars: int = 100000) -> AdtResult:
+    """Read advertised text-element subobjects and their plain-text sources."""
+    try:
+        resource = {
+            "program": "programs",
+            "class": "classes",
+            "function-group": "functiongroups",
+        }[object_type]
+        if not 1 <= max_chars <= 200000:
+            raise ValueError("max_chars must be between 1 and 200000")
+        root_url = (f"{_base()}/sap/bc/adt/textelements/{resource}/"
+                    f"{_enc(object_name.lower())}")
+        resp = make_adt_request(
+            root_url,
+            extra_headers={"Accept": "application/vnd.sap.adt.textelements.v1+xml"},
+        )
+        root = ET.fromstring(resp.content)
+        root_attrs = _flat_attribs(root)
+        data = {
+            "name": root_attrs.get("name") or object_name.upper(),
+            "adt_type": root_attrs.get("type"),
+            "description": root_attrs.get("description"),
+            "parts": [],
+            "evidence_gaps": [],
+        }
+        for node in root.iter():
+            if _tag_local(node) != "subobject":
+                continue
+            attrs = _flat_attribs(node)
+            part_name = attrs.get("name") or ""
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", part_name):
+                data["evidence_gaps"].append(
+                    f"skipped text-element part with invalid name {part_name!r}")
+                continue
+            accept = "*/*"
+            for link in node:
+                if _tag_local(link) == "link":
+                    link_type = _flat_attribs(link).get("type")
+                    if link_type and link_type != "text/html":
+                        accept = link_type
+                        break
+            try:
+                part_resp = make_adt_request(
+                    f"{root_url}/source/{_enc(part_name)}",
+                    extra_headers={"Accept": accept},
+                )
+                source = part_resp.text
+                truncated = len(source) > max_chars
+                data["parts"].append({
+                    "name": part_name,
+                    "source": source[:max_chars],
+                    "truncated": truncated,
+                })
+                if truncated:
+                    data["evidence_gaps"].append(
+                        f"{part_name}: source truncated at {max_chars} characters")
+            except Exception as exc:
+                error = _err(exc)
+                data["parts"].append({"name": part_name, "source": None,
+                                       "truncated": False})
+                data["evidence_gaps"].append(f"{part_name}: {error.text}")
+        return _structured("scalar", data, _obj(object_type, object_name), raw=resp.text,
+                           meta={"partial": bool(data["evidence_gaps"]),
+                                 "row_count": len(data["parts"])})
+    except Exception as e:
+        return _err(e)
+
+
 def get_type_info(type_name: str) -> AdtResult:
     # Domain metadata resource is /ddic/domains/{name} (v2); the old
     # .../source/main path 404s on modern releases. Fall back to the data
@@ -706,6 +1002,72 @@ def run_sql(sql: str, max_rows: int = 100) -> AdtResult:
                 meta["row_limit_conflict"] = True
         return _structured("rows", data, {"type": "run-sql", "name": None},
                            raw=resp.text, meta=meta)
+    except Exception as e:
+        return _err(e)
+
+
+def format_source(source: str, *, with_diff: bool = False) -> AdtResult:
+    """Ask SAP to format a source buffer; no object lock, save or activation."""
+    try:
+        if not source.strip():
+            raise ValueError("source must not be empty")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/abapsource/prettyprinter",
+            method="POST", data=source.encode("utf-8"),
+            extra_headers={"Content-Type": "text/plain; charset=utf-8",
+                           "Accept": "text/plain"},
+            timeout=60, retry_csrf=False, allow_redirects=False,
+        )
+        data = parse_source.parse(resp.content)
+        if with_diff:
+            formatted = data["source"]
+            changed = formatted != source
+            patch = "".join(difflib.unified_diff(
+                source.splitlines(True), formatted.splitlines(True),
+                fromfile="original", tofile="formatted"))
+            diff_data = {
+                "comparison": {"from": "original", "to": "formatted"},
+                "diffs": [{"from_uri": "original", "to_uri": "formatted",
+                            "changed": changed, "diff": patch}],
+                "evidence_gaps": [],
+            }
+            return _structured("diff", diff_data, _obj("formatted-source", "buffer"),
+                               raw=resp.text)
+        return _structured("source", data, _obj("formatted-source", "buffer"))
+    except Exception as e:
+        return _err(e)
+
+
+def formatter_settings() -> AdtResult:
+    """Read the configured ABAP Pretty Printer settings."""
+    try:
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/abapsource/prettyprinter/settings",
+            extra_headers={"Accept": "application/vnd.sap.adt.ppsettings.v4+xml, application/xml"},
+        )
+        root = ET.fromstring(resp.content)
+        return _structured("scalar", _flat_attribs(root),
+                           _obj("formatter-settings", "current"), raw=resp.text)
+    except Exception as e:
+        return _err(e)
+
+
+def preview_data(kind: str, object_name: str, *, top: int = 20) -> AdtResult:
+    """Preview one validated CDS/DDIC object through bounded SELECT-only SQL."""
+    try:
+        if kind not in ("cds", "ddic"):
+            raise ValueError("preview kind must be cds or ddic")
+        if not 1 <= top <= 100:
+            raise ValueError("top must be between 1 and 100")
+        name = object_name.upper()
+        if not re.fullmatch(r"(?:/[A-Z0-9_]+/)?[A-Z][A-Z0-9_]*", name):
+            raise ValueError("object name must be a plain ABAP/CDS identifier")
+        result = run_sql(f"SELECT * FROM {name}", max_rows=top)
+        if not result.is_error:
+            result.object = _obj(kind, name)
+            result.meta = {**(result.meta or {}), "preview_kind": kind,
+                           "parameters_supported": False}
+        return result
     except Exception as e:
         return _err(e)
 

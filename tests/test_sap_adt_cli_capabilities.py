@@ -76,11 +76,10 @@ class CoverageComputeTests(unittest.TestCase):
         # run-sql/where-used/resources absent in this minimal doc
         self.assertIn("run-sql", r["covered_not_available"])
         self.assertIn("where-used", r["covered_not_available"])
-        # ATC present but no command uses it -> uncovered, grouped under /atc
+        # The advertised CHKO root is now covered by named ATC object reads.
+        self.assertIn("atc object", r["implemented_available"])
         unc = r["available_not_covered"]
-        atc = next(g for g in unc["groups"] if g["prefix"] == "/atc")
-        self.assertEqual(atc["count"], 1)
-        self.assertIn("/sap/bc/adt/atc/checks", atc["examples"])
+        self.assertFalse(any(g["prefix"] == "/atc" for g in unc["groups"]))
         self.assertEqual(unc["total"], len(unc["collections"]))
 
     def test_absolute_href_grouped_without_host_in_examples(self):

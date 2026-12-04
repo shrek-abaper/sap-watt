@@ -84,7 +84,7 @@ def cells_of(line: str) -> list[str]:
 
 def expand_command_cell(cell: str) -> list[str]:
     cell = re.sub(r"\s*\[.*?\]\s*", "", cell.replace("`", ""))
-    m_multi = re.match(r"([\w-]+)\s+([a-z|]+)$", cell.strip())
+    m_multi = re.match(r"([\w-]+)\s+([a-z0-9|-]+)$", cell.strip())
     if m_multi:
         group, alts = m_multi.groups()
         return [f"{group} {a}" for a in alts.split("|")]
@@ -133,7 +133,7 @@ cli_tree = ast.parse(cli_src)
 module_trees = {"cli": cli_tree}
 for module in ("handlers", "development", "rap", "lifecycle", "unit_regression",
                "function_call", "report_execution", "change_set", "object_evidence", "test_artifacts",
-               "diagnosis"):
+               "diagnosis", "runtime_evidence", "governance", "object_relations"):
     module_trees[module] = ast.parse(
         (SRC / "sap_adt" / "adt" / f"{module}.py").read_text(encoding="utf-8"))
 functions = {(module, node.name): node
@@ -181,7 +181,8 @@ for node in ast.walk(cli_tree):
                 else:
                     grp = (target.value.id.removesuffix("_group")
                            if isinstance(target.value, ast.Name) else None)
-                    grp = {"config_data": "config-data"}.get(grp, grp)
+                    grp = {"config_data": "config-data",
+                           "api_release": "api-release"}.get(grp, grp)
                     command_name = f"{grp} {dec.args[0].value}" if grp else dec.args[0].value
     if not command_name:
         continue

@@ -5,13 +5,33 @@ import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from .. import errors
 from . import client, development, handlers
 from .parsers.common import ParseError, attr, localname, parse_xml
 
-XML_TYPES = ("domain", "data-element", "srvb")
+DEFINITION_SPECS = {
+    "table-type": ("ddic/tabletypes", "TTYP/DA",
+                   "http://www.sap.com/dictionary/tabletype", "tableType",
+                   "application/vnd.sap.adt.tabletype.v1+xml"),
+    "ddlx": ("ddic/ddlx/sources", "DDLX/EX",
+             "http://www.sap.com/adt/ddic/ddlxsources", "ddlxSource",
+             "application/vnd.sap.adt.ddic.ddlx.v1+xml"),
+    "drul": ("ddic/drul/sources", "DRUL/DRL",
+             "http://www.sap.com/wbobj/blue", "blueSource",
+             "application/vnd.sap.adt.ddic.drul.v1+xml"),
+    "dtdc": ("ddic/dtdc/sources", "DTDC/DF",
+             "http://www.sap.com/adt/ddic/dtdcsources", "dtdcSource",
+             "application/vnd.sap.adt.ddic.dtdc.v1+xml"),
+    "db-procedure-proxy": ("ddic/dbprocedureproxies", "SQSC/DU",
+                           "http://www.sap.com/adt/ddic/sqlscripts", "dbProcedureProxy",
+                           "application/vnd.sap.adt.ddic.sqlscripts+xml"),
+    "ktd": ("documentation/ktd/documents", "SKTD/TYP",
+            "http://www.sap.com/wbobj/texts/sktd", "docu",
+            "application/vnd.sap.adt.sktdv2+xml"),
+}
+XML_TYPES = ("domain", "data-element", "srvb") + tuple(DEFINITION_SPECS)
 
 
 def digest(value):
@@ -49,10 +69,15 @@ def negotiate_mime(kind):
     raise ValueError(f"{kind}: discovery does not advertise a supported creation/definition MIME")
 
 
-def _read(uri, *, stateful=False, version=None):
+def _read(uri, *, stateful=False, version=None, accept=None):
+    headers = {}
+    if stateful:
+        headers["X-sap-adt-sessiontype"] = "stateful"
+    if accept:
+        headers["Accept"] = accept
     response = client.make_adt_request(handlers._base() + uri,
         params={"version": version} if version else None,
-        extra_headers={"X-sap-adt-sessiontype": "stateful"} if stateful else None,
+        extra_headers=headers or None,
         allow_redirects=False)
     if response.status_code != 200:
         raise ParseError("definition read did not return HTTP 200")
@@ -84,7 +109,7 @@ def _unpublished(root):
 
 
 def _identity(root, kind, name):
-    spec = development.SPECS[kind]
+    spec = DEFINITION_SPECS.get(kind) or development.SPECS[kind]
     ns = spec[2] if spec[2].startswith("http:") else "http://www.sap.com/adt/" + spec[2]
     if (root.tag != f"{{{ns}}}{spec[3]}" or attr(root, "name") != name.upper()
             or attr(root, "type") != spec[1]):
@@ -103,12 +128,19 @@ def _content(root):
 
 def definition(kind, name, group=None):
     if kind not in XML_TYPES:
-        raise ValueError("XML definition reads support domain, data-element and srvb")
-    root = _read(development.object_uri(kind, name, group))
+        raise ValueError("unsupported XML definition object type")
+    accept = None
+    if kind in DEFINITION_SPECS:
+        path = DEFINITION_SPECS[kind][0]
+        uri = f"/sap/bc/adt/{path}/{quote(name.lower(), safe='')}"
+        accept = DEFINITION_SPECS[kind][4]
+    else:
+        uri = development.object_uri(kind, name, group)
+    root = _read(uri, accept=accept)
     _identity(root, kind, name)
     return {"object": {"type": kind, "name": name.upper()},
             "xml": ET.tostring(root, encoding="unicode"), "sha256": digest(_tree(root)),
-            "editable": kind != "srvb"}
+            "editable": kind in ("domain", "data-element")}
 
 
 def plan(kind, name, *, target, transport=None, group=None, content=None, delete=False):

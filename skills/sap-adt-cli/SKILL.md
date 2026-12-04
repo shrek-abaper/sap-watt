@@ -7,15 +7,17 @@ description: "Read/write live SAP ABAP source and class parts, review multi-obje
   via Watt (sap-watt) or the compatible sap-adt CLI. Use for repository search, where-used, syntax checks, ABAP
   Unit failure evidence, test include source, ATC, SQL preview, short dump
   details and stacks, explicitly authorized debugging, Gateway errors, ADT Feeds, object version
-  history, source differences, transport object diffs and CLI updates. Trigger when asked why
-  ABAP/OData failed or what changed in an object or transport. Writes require
+  history, source differences, transport object diffs, object dependency graphs,
+  API release states, ATC catalog/results, SQLM/trace evidence, formatting and CLI updates.
+  Trigger when asked why ABAP/OData failed, what changed in an object/transport,
+  what depends on an object, or which API/ATC/runtime evidence is available. Writes require
   profile capability flags and fresh per-operation confirmation; diagnostic and
   diff queries are read-only. Not for offline-only code reviews or general SAP
   integration advice."
 license: MIT
 allowed-tools: [Read, Bash]
 metadata:
-  version: "1.3.7"
+  version: "1.3.8"
   type: hybrid
   output_schema:
     format: mixed
@@ -241,18 +243,18 @@ Errors on stderr: `{ "ok": false, …, "error": {"code","message","http_status",
 
 | kind | commands | `data` shape |
 |------|----------|--------------|
-| `source` | get-program/class/function-group/function/include/interface/cds-view/type-group, get-version-source, get-source, get-rap cds/bdef/srvd | `{source, line_count}`; get-source adds URI and one-based range metadata; default output = verbatim source |
+| `source` | get-program/class/function-group/function/include/interface/cds-view/type-group, get-version-source, get-source, get-rap cds/bdef/srvd/ddlx/drul/dtdc, format-source | `{source, line_count}`; get-source adds URI and one-based range metadata; default output = verbatim source |
 | `fields` | get-table, get-structure | `{fields:[{name,type,length,decimals,is_key,not_null}]}` (S/4 DDL: length null for element refs, listed in `meta.unparsed_types`; no description key) |
-| `objects` | search-object, get-package, where-used | `{objects:[{name,type,uri,package,description}]}`; where-used may add optional `usage_line`/`usage_uri` |
-| `rows` | run-sql, odata-read --entity-set | `{columns:[{name,type}], rows:[[…]]}`; OData adds budgets, returned/limit_reached/truncated and non-followed pagination |
+| `objects` | search-object, get-package, where-used, activation inactive | `{objects:[{name,type,uri,package,description}]}`; where-used may add optional `usage_line`/`usage_uri` |
+| `rows` | run-sql, preview-data, odata-read --entity-set | `{columns:[{name,type}], rows:[[…]]}`; OData adds budgets, returned/limit_reached/truncated and non-followed pagination |
 | `records` | list-transports, get-transport, update-transport, remove-tr-object (dry-run) | list: `{transports:[{trkorr,description,status,status_text,owner,target,tasks}]}`; detail: `{transport,objects}`; update/dry-run: `{transport}` plus `meta.changes`/`verified`; removal dry-run adds `remove_objects` |
 | `findings` | syntax-check, check-source, run-unit-test, run-atc | `{findings:[{severity,text,line,uri}]}`; candidate check adds `status:passed/failed/unavailable`, source URI/hash/reports; Unit adds `test_classes`, `summary`, `evidence_gaps`; alerts retain kind/details/stack |
 | `dumps` | get-dump | `{id,uri,detail_available,fallback,header,termination,sections,text,source,stack,evidence_gaps}`; unsupported detail falls back to ST22 |
-| `scalar` | get-type-info, get-transaction, create-object, get-definition, write-definition, delete-object, delete-transport, remove-tr-object, apply-change-set, get-function-signature, get-rap srvb, odata-read metadata | object dictionary; creation has plan/create/readback/outcome; binding has services/status/evidence_gaps; verified transport deletion returns `{trkorr,deleted:true}`; object removal returns `{trkorr,deleted:[…],remaining:[…]}` with the same lists on partial-failure errors; dry-runs return `records` |
+| `scalar` | system info, activation result, inspect-element, cds-dependencies, object-relations, formatter-settings, runtime sqlm/abap-traces/st05/cross, unit cds-dependencies/test-double-data, api-release get/states, atc variants/results/object/variant-template, get-type-info, get-transaction, create-object, get-definition, write-definition, delete-object, delete-transport, remove-tr-object, apply-change-set, get-function-signature, get-rap srvb, odata-read metadata | object dictionary; creation has plan/create/readback/outcome; binding has services/status/evidence_gaps; verified transport deletion returns `{trkorr,deleted:true}`; object removal returns `{trkorr,deleted:[…],remaining:[…]}` with the same lists on partial-failure errors; dry-runs return `records` |
 | `capabilities` | discovery | `{collections:[{href,title,content_types}]}` (Atom discovery; use `credentials doctor --coverage` for the command matrix) |
 | `feeds` | list-feeds, query-feed | `{title,entries:[{id,title,summary,content_uri,links,schema}],next_uri}`; schema only in catalog entries |
 | `versions` | get-versions | `{versions:[{version,is_active,content_uri,transports,history_uri,source_uri,part}],streams,evidence_gaps}` |
-| `diff` | diff-versions, transport diff | `{comparison,diffs:[{from_uri,to_uri,changed,diff}],evidence_gaps}`; transport adds request/object metadata |
+| `diff` | diff-versions, transport diff, format-source --diff | `{comparison,diffs:[{from_uri,to_uri,changed,diff}],evidence_gaps}`; transport adds request/object metadata |
 | `debug` | debug primitives | `{session,state,operation,evidence_gaps,...}`; operation-specific evidence in references/debugging.md; foreground serve emits ready/final JSONL |
 | `write` | write-source | `{target,object,transport,baseline,content,plan_sha256,lock,candidate_check,part_creation,write,unlock,activation,outcome}`; part-bound source URI and parent activation scope; stage `status` ∈ accepted/verified/failed/unknown/not_attempted/skipped; `--dry-run` adds `diff`; failures retain `data` |
 | `execution` | run-class, run-report, run-abap, run-function | `{plan,preparation,execution,output,cleanup,evidence_gaps}`; wrappers add structured `result`; dry-run returns `{plan}` (snippets/wrappers also `source`); failures retain stage `data`; completed execution does not imply business success |
@@ -296,6 +298,14 @@ suitable resource" is `BAD_REQUEST`); non-CSRF 403 is `AUTH_FAILED`.
 
 ## Command index
 
+The extended discovery-audit reads and the added `get-definition` / `get-rap`
+object types require CLI **1.6.9+**. Verify the selected entry with
+`sap-watt --version` or `sap-adt --version` and check the relevant nested
+`--help` before use. Older compatible runtimes keep their existing unrelated
+workflows; never upgrade silently. On systems where a capability is disabled or
+its response schema is unavailable, report an evidence gap rather than
+inventing data or retrying state-changing methods.
+
 Transport mutations `update-transport`, `remove-tr-object` and
 `delete-transport` require CLI **1.6.8+**; verify the available entry's version
 before using them and do not retry them through an older compatible CLI.
@@ -308,6 +318,28 @@ before using them and do not retry them through an older compatible CLI.
 | `profile list\|use\|remove` | manage environments | — |
 | `credentials set\|forget\|status\|doctor [--coverage]` | keystore management; `doctor --coverage` = command/resource matrix for this system | — |
 | `discovery` | ADT resources this system exposes (href/title/content-types) | capabilities |
+| `system info [information\|components\|clients\|landscape]` | read one Atom system feed; no user enumeration | scalar |
+| `activation inactive` | list objects with inactive versions | objects |
+| `activation result` | `<RESULT_ID>`; read one opaque activation result and messages; no replay | scalar |
+| `inspect-element <PATH> --type T` | read repository element properties and nested metadata | scalar |
+| `cds-dependencies <NAME> [--metrics] [--related]` | read CDS SQL dependencies/metrics or related extension folders; dynamic references are not proven absent | scalar |
+| `object-relations network\|components <URI> --type T --name N [--context ENV\|WUL]` | run the read-only Relation Explorer calculation | scalar |
+| `format-source --file F [--diff]` | SAP-formatted local buffer or unified diff; no lock/save/activation | source\|diff |
+| `formatter-settings` | read Pretty Printer indentation/style settings | scalar |
+| `get-text-elements` | `program\|class\|function-group <NAME> [--max-chars N]`; read advertised text symbols/selections and other declared parts | scalar |
+| `preview-data cds\|ddic <NAME> [--top N]` | bounded SELECT rows for one validated identifier; no arbitrary parameters | rows |
+| `runtime sqlm` | `<SOURCE> [--object-type PROG] [--max-markers N]`; SQL Monitor aggregate markers for one source | scalar |
+| `runtime abap-traces` | list ABAP trace request entries | scalar |
+| `runtime st05` | `directory\|state`; ST05 analysis link or instance trace states; no trace control | scalar |
+| `runtime cross` | `traces\|activations\|components\|request-types`; Cross Trace lists/catalogs; no trace control | scalar |
+| `unit cds-dependencies` | `<NAME> [--level N] [--with-associations] [--context-package P]`; CDS dependency/model evidence for DB test doubles | scalar |
+| `unit test-double-data` | `<NAME>`; read CDS test-double definitions; no generated ABAP upload | scalar |
+| `api-release get` | `<ADT_URI>`; read one API release-state document | scalar |
+| `api-release states` | list advertised release states | scalar |
+| `atc variants [--pattern P] [--max-items N]` | list ATC check variants | scalar |
+| `atc results [--created-by U] [--age-max D] [--display-id ID]` | list/read historical ATC result summaries | scalar |
+| `atc object` | `variant\|check\|category\|exemption <NAME>`; read one named CHKV/CHKO/CHKC/CHKE XML object | scalar |
+| `atc variant-template` | `<NAME>`; enumerate checks/categories through a variant form template | scalar |
 | `run-class <NAME>` | explicitly approved IF_OO_ADT_CLASSRUN execution; --dry-run, hash-bound --yes, --timeout, --max-chars; no XML | execution |
 | `run-report <NAME> [--variant V] [--parameters-file F]` | native default selections, or explicit temporary-Class SUBMIT wrapper with variant/RSPARAMS; classic List only, no GUI/ALV-control/Spool | execution |
 | `run-abap --file FILE` | explicitly approved method-body snippet, local CALL FUNCTION/BAPI/method calls; temporary owned Class in $TMP; writes/activation/cleanup reported separately | execution |
@@ -319,11 +351,11 @@ before using them and do not retry them through an older compatible CLI.
 | `get-source <URI> [--start-line N] [--end-line N]` | read a returned repository source/test include URI on the current profile; optional one-based line window | source |
 | `check-source <TYPE> <N> --file F [--part P] [--group G]` | check an unsaved candidate buffer; failed/unavailable is nonzero and preserves evidence; no mutation | findings |
 | `create-object <TYPE> <N> --package P --description D [--group G] [--transport T] [--software-component C] [--transport-layer L] [--service-definition S] [--binding-protocol V2\|V4] [--binding-category 0\|1] [--dry-run] [--yes --expect-plan-sha256 H]` | explicit supported type; create once, revalidate absence/dependencies and read back metadata; no implicit source/activation/publication | scalar |
-| `get-definition <domain\|data-element\|srvb> <N>` | XML definition in scalar envelope; SRVB read-only | scalar |
+| `get-definition <domain\|data-element\|srvb\|table-type\|ddlx\|drul\|dtdc\|db-procedure-proxy\|ktd> <N>` | XML definition in scalar envelope; only domain/data-element writes are supported | scalar |
 | `write-definition <domain\|data-element> <N> --file F [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | reviewed XML PUT under lock/readback/unlock; no implicit activation or existing DDIC storage conversion | scalar |
 | `delete-object <TYPE> <N> [--group G] [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | one customer object with independent absence readback; table/container/published-or-unknown SRVB deletion refused | scalar |
 | `apply-change-set --file F [--dry-run] [--yes --expect-plan-sha256 H]` | bounded dependency DAG, verified writes, combined activation/readback, final Unit/ATC gates; separate create/source phases, no rollback | scalar |
-| `get-rap <cds\|bdef\|srvd\|srvb> <N>` | explicit RAP sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
+| `get-rap <cds\|bdef\|srvd\|srvb\|ddlx\|drul\|dtdc> <N>` | explicit CDS/RAP and related sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
 | `odata-read <SERVICE_ROOT> [--entity-set E] [--top N] [--max-bytes N]` | same-origin runtime metadata or bounded entity GET; no actions, redirects, arbitrary query or next-page traversal | scalar\|rows |
 | `debug serve` | bounded foreground HTTP owner; --ttl/--idle seconds, per-action gate; ready/final JSONL | debug |
 | `debug status` | private local owner state; all clients require --session HANDLE | debug |

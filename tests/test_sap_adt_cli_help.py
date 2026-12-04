@@ -43,8 +43,9 @@ class HelpTests(unittest.TestCase):
                          ["configure", "profile", "credentials", "status",
                           "discovery", "update"])
         self.assertEqual(self.command_names(sections["Test and diagnose"]),
-                         ["check-source", "syntax-check", "run-atc", "quality-check", "run-unit-test", "unit", "list-feeds",
-                          "query-feed", "get-dump", "diagnose", "debug"])
+                         ["check-source", "syntax-check", "atc", "run-atc", "quality-check",
+                          "run-unit-test", "unit", "list-feeds", "query-feed", "get-dump",
+                          "diagnose", "debug", "system", "runtime"])
         self.assertEqual(self.command_names(sections["Compare source versions"]),
                          ["get-versions", "get-version-source", "diff-versions", "compare-object", "git"])
         self.assertEqual(self.command_names(sections["Transport requests"]),
