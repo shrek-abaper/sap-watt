@@ -11,7 +11,8 @@ from test_sap_adt_cli_config import load_cli_module
 class DeliveryTests(unittest.TestCase):
     def setUp(self):
         self.cli, config = load_cli_module()
-        from sap_adt import artifacts, delivery, policy
+        from sap_adt import policy
+        from sap_adt.evidence import artifacts, delivery
         self.a, self.m = artifacts, delivery
         self.target = policy.target(config.SapConfig("https://a.invalid", "U", "secret", "100"))
         self.tmp = tempfile.TemporaryDirectory()

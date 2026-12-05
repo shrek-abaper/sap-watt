@@ -174,7 +174,7 @@ class _AuditFailure(Exception):
 
 
 def execute(plan):
-    from .. import audit
+    from ..evidence import audit
     target = plan.get("target") or {}
     audit_path = target.get("audit_file")
     run_id = audit.new_run_id()

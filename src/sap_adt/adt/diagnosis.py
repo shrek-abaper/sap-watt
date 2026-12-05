@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 
-from .. import artifacts, policy
+from ..evidence import artifacts
+from .. import policy
 from . import handlers
 
 

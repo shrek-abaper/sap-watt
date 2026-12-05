@@ -22,6 +22,16 @@ Includes the unreleased 1.6.10–1.6.13 development increments; no intermediate
   unmapped-object gap. History rename following, all-ref provenance and full
   AFF schema validation remain outside this implementation.
 
+### Internal structure
+
+- Split transport-request, diagnostics/version-history and repository-read ADT
+  domains while keeping `adt.handlers` as the shared-helper facade; the latter
+  dropped from 2,661 to 877 lines. Group MCP, Git and evidence implementations
+  into dedicated packages and move their Click groups under `commands/`.
+- Preserve existing command names, JSON/error contracts and handler patch
+  seams. This is the first structural increment; further extraction of the
+  remaining large `cli.py` command bodies is not claimed as complete.
+
 ### Bounded source understanding
 
 - Add `search-source` for literal, case-insensitive search over exact objects

@@ -9,8 +9,8 @@ import click
 from click.types import FloatParamType, IntParamType
 from click.testing import CliRunner
 
-from . import errors
-from .version import get_version
+from .. import errors
+from ..version import get_version
 
 SUPPORTED_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_MESSAGE_BYTES = 1024 * 1024

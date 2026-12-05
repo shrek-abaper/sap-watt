@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import hashlib
 
-from .. import artifacts, policy
+from ..evidence import artifacts
+from .. import policy
 from . import comparison, handlers
 
 

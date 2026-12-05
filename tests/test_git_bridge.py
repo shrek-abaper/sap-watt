@@ -13,7 +13,7 @@ from test_sap_adt_cli_config import load_cli_module
 class GitBridgeTests(unittest.TestCase):
     def setUp(self):
         self.cli, _ = load_cli_module()
-        from sap_adt import git_bridge
+        from sap_adt.git import bridge as git_bridge
         self.m = git_bridge
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

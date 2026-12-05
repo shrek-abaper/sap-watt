@@ -85,7 +85,7 @@ def _target(value, expected):
 
 
 def _inspect_change_set(document):
-    from .adt import lifecycle
+    from ..adt import lifecycle
     gaps = []
     plan = document.get("plan")
     if not isinstance(plan, dict):
@@ -220,7 +220,7 @@ def _inspect(kind, document, manifest, fingerprint, transports, now, max_age_hou
 
 def pack(requirement, transports, assets, fingerprint, output_file, *,
          required=DEFAULT_REQUIRED, max_age_hours=168):
-    from .adt import handlers
+    from ..adt import handlers
     if (not isinstance(requirement, str) or not requirement.strip() or len(requirement) > 128
             or any(ord(c) < 32 for c in requirement)):
         raise ValueError("Requirement ID must contain 1..128 non-control characters")

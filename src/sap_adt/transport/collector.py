@@ -106,7 +106,8 @@ def run_collect(
 
 def bundle(path, output_dir, manifest, config):
     """Wrap the unchanged legacy layout with target binding and asset hashes."""
-    from .. import artifacts, policy
+    from ..evidence import artifacts
+    from .. import policy
     root = Path(output_dir).resolve()
     assets, gaps = {}, []
     for obj in manifest["objects"]:

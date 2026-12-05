@@ -1116,31 +1116,8 @@ def profile_remove(name):
     _local_output({"removed_profile": name}, f"Profile '{name}' removed.")
 
 
-@cli.group("mcp", help_group=_SETUP_HELP, help_order=25,
-           short_help="Expose read-only CLI evidence tools over MCP stdio.")
-def mcp_group():
-    """Thin MCP adapter; every tool call reuses the existing CLI and gates."""
-
-
-@mcp_group.command("serve")
-def mcp_serve():
-    """Run a newline-delimited JSON-RPC MCP server on stdin/stdout."""
-    from sap_adt import mcp_server
-    root = click.get_current_context().find_root().params
-    server = mcp_server.MCPServer(cli, root_options=root)
-    mcp_server.serve(server)
-
-
-@mcp_group.command("list-tools")
-def mcp_list_tools():
-    """List the explicit read-only MCP tool names and command paths."""
-    from sap_adt import mcp_server
-    root = click.get_current_context().find_root().params
-    server = mcp_server.MCPServer(cli, root_options=root)
-    tools = [{"name": name, "command": tool["path"]}
-             for name, tool in sorted(server.tools.items())]
-    _local_output({"tools": tools, "count": len(tools)},
-                  "\n".join(f"{item['name']:<42} {item['command']}" for item in tools))
+from sap_adt.commands import mcp as mcp_commands
+mcp_commands.register(sys.modules[__name__])
 
 
 @cli.group("credentials", help_group=_SETUP_HELP, help_order=30,
@@ -1315,7 +1292,7 @@ def run_unit_test_cmd(object_names, object_type, group, risk_level, duration, pa
     if bundle and os.path.lexists(bundle):
         _gate(errors.BAD_REQUEST, "--bundle requires a new archive path.")
     from sap_adt.adt import test_artifacts
-    from sap_adt import artifacts
+    from sap_adt.evidence import artifacts
     try:
         prepared = unit_regression.plan(
             object_names, object_type, group, package, transport, recursive,
@@ -1569,7 +1546,7 @@ def run_atc_cmd(object_name, object_type, group, variant, max_results, fail_on):
 def quality_check(name, object_type, output_file, **options):
     """Run selected static checks; incomplete/unavailable engines never pass. No automatic installs."""
     from sap_adt.adt import quality
-    from sap_adt import artifacts
+    from sap_adt.evidence import artifacts
     if output_file and os.path.lexists(output_file):
         _gate(errors.BAD_REQUEST, "Quality output already exists")
     config = _load_config()
@@ -3044,7 +3021,7 @@ def _configuration_options(command):
 def config_data_read(output_file, **options):
     """Read one table or database/projection view; maintenance views fail explicitly."""
     from sap_adt.adt import configuration
-    from sap_adt import artifacts
+    from sap_adt.evidence import artifacts
     if output_file and os.path.lexists(output_file):
         _gate(errors.BAD_REQUEST, "Snapshot output already exists")
     config = _load_config()
@@ -3344,94 +3321,8 @@ def release_transport_cmd(trkorr, yes, dry_run):
     _output(result)
 
 
-@cli.group("git", help_group=_HISTORY_HELP, help_order=50,
-           short_help="Inspect local Git and explicit TR/file mappings.")
-def git_group():
-    """Optional read-only local bridge; no remote Git calls or SAP serialization claims."""
-
-
-@git_group.command("status")
-@click.option("--repo", required=True, type=click.Path(exists=True, file_okay=False))
-def git_status(repo):
-    """Read local Git state without refreshing the index or running filesystem monitors."""
-    from sap_adt import git_bridge
-    try:
-        _output(handlers.AdtResult(kind="scalar", data=git_bridge.status(repo)))
-    except Exception as exc:
-        _emit_error(errors.classify(exc))
-
-
-def _git_mapping_options(command):
-    for option in (
-        click.argument("trkorr"),
-        click.option("--repo", required=True, type=click.Path(exists=True, file_okay=False)),
-        click.option("--mapping-file", required=True, type=click.Path(exists=True, dir_okay=False)),
-        click.option("--commit", default=None, help="One explicit commit; otherwise use working-tree/index changes."),
-        click.option("--verify-transport", is_flag=True, help="Read current SAP transport/task membership."),
-    ):
-        command = option(command)
-    return command
-
-
-def _git_evidence(output_file=None, **options):
-    from sap_adt import git_bridge
-    if output_file and os.path.lexists(output_file):
-        _gate(errors.BAD_REQUEST, "Git export already exists")
-    config = None
-    if options["verify_transport"]:
-        config = _load_config()
-        _require_config(config)
-    try:
-        data = (git_bridge.export(output_file=output_file, config=config, **options)
-                if output_file else git_bridge.mapping(config=config, **options))
-    except Exception as exc:
-        _emit_error(errors.classify(exc))
-    _output(handlers.AdtResult(kind="scalar", data=data,
-                               meta={"partial": bool(data["evidence_gaps"])}))
-    if data["evidence_gaps"]:
-        sys.exit(1)
-
-
-@git_group.command("map")
-@_git_mapping_options
-def git_map(repo, **options):
-    """Map explicit repository files to transport object identities; optional live membership check."""
-    _git_evidence(path=repo, **options)
-
-
-@git_group.command("trace")
-@click.argument("trkorr")
-@click.option("--repo", required=True, type=click.Path(exists=True, file_okay=False))
-@click.option("--mapping-file", required=True, type=click.Path(exists=True, dir_okay=False))
-@click.option("--commit", default=None, help="One Git revision whose ancestry and changed files bind the trace.")
-@click.option("--history-limit", type=click.IntRange(1, 100), default=20, show_default=True)
-@click.option("--output-file", type=click.Path(dir_okay=False), help="Write exclusive JSON evidence for delivery pack.")
-def git_trace(trkorr, repo, mapping_file, commit, history_limit, output_file):
-    """Join local file/commit history with current TR membership in both directions."""
-    from sap_adt import artifacts, git_bridge
-    config = _load_config()
-    _require_config(config)
-    if output_file and os.path.lexists(output_file):
-        _gate(errors.BAD_REQUEST, "Git trace output already exists")
-    try:
-        data = git_bridge.trace(repo, trkorr, mapping_file, config=config,
-                                commit=commit, history_limit=history_limit)
-        if output_file:
-            data["evidence_file"] = artifacts.write_json(output_file, data)
-    except Exception as exc:
-        _emit_error(errors.classify(exc))
-    _output(handlers.AdtResult(kind="scalar", data=data,
-                               meta={"partial": bool(data["evidence_gaps"])}))
-    if data["evidence_gaps"]:
-        sys.exit(1)
-
-
-@git_group.command("export")
-@_git_mapping_options
-@click.option("--output-file", required=True, type=click.Path(dir_okay=False))
-def git_export(repo, **options):
-    """Export changed mapped files and existing abapGit config; no invented serializer output."""
-    _git_evidence(path=repo, **options)
+from sap_adt.commands import git as git_commands
+git_commands.register(sys.modules[__name__])
 
 
 @cli.group("transport", help_group=_TRANSPORT_HELP, help_order=30,
@@ -3588,35 +3479,8 @@ def transport_collect_cmd(tr_id, output_dir, verbose, legacy_config, bundle):
                 sys.exit(1)
 
 
-@cli.group("delivery", help_group=_TRANSPORT_HELP, help_order=60,
-           short_help="Assemble explicit requirement delivery evidence.")
-def delivery_group():
-    """Local packaging only: no SAP calls, test replay or release authorization."""
-
-
-@delivery_group.command("pack")
-@click.argument("requirement")
-@click.option("--transport", "transports", multiple=True, required=True)
-@click.option("--asset", "assets", multiple=True, required=True, help="KIND=PATH; see executor reference.")
-@click.option("--target-fingerprint", required=True, callback=lambda _c, _p, v: _sha256_option(v))
-@click.option("--require-kind", "required", multiple=True,
-              type=click.Choice(["transport", "source", "diff", "unit", "quality", "configuration", "diagnosis", "git", "change-set"]),
-              default=("transport", "source", "unit", "quality", "git"))
-@click.option("--max-age-hours", type=click.IntRange(1, 8760), default=168)
-@click.option("--output-file", required=True, type=click.Path(dir_okay=False))
-def delivery_pack(requirement, transports, assets, target_fingerprint, output_file, **options):
-    """Verify imported manifests/hashes and environment/TR binding; incomplete packages exit 1."""
-    from sap_adt import delivery
-    if os.path.lexists(output_file):
-        _gate(errors.BAD_REQUEST, "Delivery output already exists")
-    try:
-        data = delivery.pack(requirement, transports, assets, target_fingerprint, output_file, **options)
-    except Exception as exc:
-        _emit_error(errors.classify(exc))
-    _output(handlers.AdtResult(kind="scalar", data=data,
-                               meta={"partial": bool(data["evidence_gaps"])}))
-    if data["evidence_gaps"]:
-        sys.exit(1)
+from sap_adt.commands import delivery as delivery_commands
+delivery_commands.register(sys.modules[__name__])
 
 
 @transport_group.command("ping")

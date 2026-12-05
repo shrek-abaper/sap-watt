@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-from . import artifacts
+from ..evidence import artifacts
 
 
 def _git(repo, *args, allow_failure=False):
@@ -94,8 +94,8 @@ def _path(root, name):
 
 
 def mapping(path, trkorr, mapping_file, *, commit=None, verify_transport=False, config=None):
-    from .adt import handlers
-    from . import policy
+    from ..adt import handlers
+    from .. import policy
     if not handlers._valid_trkorr(trkorr):
         raise ValueError("Invalid transport number")
     root = repository(path)
@@ -137,8 +137,8 @@ def mapping(path, trkorr, mapping_file, *, commit=None, verify_transport=False, 
     if verify_transport:
         if config is None:
             raise ValueError("Online transport verification requires an explicit connection")
-        from .transport import analysis
-        from .adt import client
+        from ..transport import analysis
+        from ..adt import client
         with client.connection_scope(config):
             objects, _, missing = analysis.objects(trkorr, 100)
         gaps.extend(missing)

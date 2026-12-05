@@ -29,15 +29,30 @@ Two source assets, several generated distributions.
 
 ```
 src/sap_adt/
-├── cli.py            Click group `sap-adt` (commands, gates, confirmations)
+├── cli.py            Click root, shared gates/helpers and remaining command groups
+├── commands/         Thin extracted Click groups (MCP, Git, delivery)
 ├── config.py         profiles/env/dotenv resolution, ~/.sap-adt-cli
 ├── credentials.py    keystore orchestration (+ *_reports.py for doctor output)
 ├── errors.py         closed 26-code set + exit tiers
 ├── output.py         envelope rendering (format_version = 1)
-├── adt/              ADT client, handlers, parsers, coverage
+├── adt/              ADT client, parsers and object/domain handlers
+│   ├── handlers.py   Shared ADT helpers + facade exports
+│   ├── transport_requests.py
+│   ├── diagnostics.py
+│   └── repository.py
+├── evidence/         Audit JSONL, hashed archives and delivery validation
+├── git/              Local Git/TR traceability bridge
+├── mcp/              Dependency-free MCP stdio adapter
 ├── keystore/         env / keyring / dpapi / pass / file backends
-└── transport/        collector (read-only), legacy config adapter
+└── transport/         collector (read-only), legacy config adapter
 ```
+
+Extracted `commands` groups expose `register(shared)` and receive the CLI module
+as `shared`; this preserves the existing gate/output/test patch seams. ADT
+domain modules resolve shared handler globals through `_h`, and `handlers.py`
+re-exports their public functions. These are internal implementation boundaries,
+not a stable Python API; CLI commands, JSON schemas, errors and exit tiers remain
+the compatibility contract.
 
 ## Single SAP access path
 

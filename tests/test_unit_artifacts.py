@@ -14,7 +14,7 @@ class UnitArtifactTests(unittest.TestCase):
     def setUp(self):
         self.cli, self.config = load_cli_module()
         from sap_adt.adt import test_artifacts
-        from sap_adt import artifacts
+        from sap_adt.evidence import artifacts
         self.m, self.a = test_artifacts, artifacts
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

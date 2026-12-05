@@ -6,7 +6,8 @@ import hashlib
 import re
 from pathlib import Path
 
-from .. import artifacts, policy
+from ..evidence import artifacts
+from .. import policy
 from . import handlers, source_write
 
 

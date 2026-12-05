@@ -9,7 +9,7 @@ from test_sap_adt_cli_config import load_cli_module
 class McpServerTests(unittest.TestCase):
     def setUp(self):
         self.cli, _ = load_cli_module()
-        from sap_adt import mcp_server
+        from sap_adt.mcp import server as mcp_server
         self.mcp = mcp_server
         self.server = mcp_server.MCPServer(self.cli.cli, root_options={})
 

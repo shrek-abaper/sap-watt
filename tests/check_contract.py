@@ -63,6 +63,7 @@ import importlib.util  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("sap_adt_cli", SRC / "sap_adt" / "cli.py")
 cli_mod = importlib.util.module_from_spec(spec)
+sys.modules["sap_adt_cli"] = cli_mod
 spec.loader.exec_module(cli_mod)
 
 registered: set[str] = set()
@@ -130,16 +131,27 @@ if not set(parser_modules).issubset(implemented):
 
 cli_src = (SRC / "sap_adt" / "cli.py").read_text(encoding="utf-8")
 cli_tree = ast.parse(cli_src)
+command_trees = [cli_tree]
+for path in sorted((SRC / "sap_adt" / "commands").glob("*.py")):
+    if path.name != "__init__.py":
+        command_trees.append(ast.parse(path.read_text(encoding="utf-8")))
 module_trees = {"cli": cli_tree}
 for module in ("handlers", "development", "rap", "lifecycle", "unit_regression",
                "function_call", "report_execution", "change_set", "object_evidence", "test_artifacts",
                "diagnosis", "runtime_evidence", "governance", "object_relations",
-               "code_intelligence"):
+               "code_intelligence", "transport_requests", "diagnostics", "repository"):
     module_trees[module] = ast.parse(
         (SRC / "sap_adt" / "adt" / f"{module}.py").read_text(encoding="utf-8"))
-functions = {(module, node.name): node
-             for module, tree in module_trees.items() for node in tree.body
-             if isinstance(node, ast.FunctionDef)}
+functions = {}
+for module, tree in module_trees.items():
+    owner = "handlers" if module in {"transport_requests", "diagnostics", "repository"} else module
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            functions[(owner, node.name)] = node
+for tree in command_trees[1:]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            functions[("cli", node.name)] = node
 
 
 def emitted_kinds(module, node, seen=None):
@@ -157,7 +169,11 @@ def emitted_kinds(module, node, seen=None):
             if call.func.id == "_structured" and call.args and isinstance(call.args[0], ast.Constant):
                 kinds.add(call.args[0].value)
         elif isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name):
-            target = (call.func.value.id, call.func.attr)
+            if call.func.attr == "_structured" and call.args and isinstance(call.args[0], ast.Constant):
+                kinds.add(call.args[0].value)
+            owner = {"_h": "handlers", "shared": "cli"}.get(
+                call.func.value.id, call.func.value.id)
+            target = (owner, call.func.attr)
         else:
             continue
         if target in functions and target not in seen:
@@ -167,27 +183,28 @@ def emitted_kinds(module, node, seen=None):
 
 
 command_kinds: dict[str, set[str]] = {}
-for node in ast.walk(cli_tree):
-    if not isinstance(node, ast.FunctionDef):
-        continue
-    command_name = None
-    for dec in node.decorator_list:
-        target = dec.func if isinstance(dec, ast.Call) else dec
-        # @cli.command("x") / @profile_group.command("list")
-        if isinstance(dec, ast.Call) and dec.args and isinstance(dec.args[0], ast.Constant):
-            attr = target.attr if isinstance(target, ast.Attribute) else None
-            if attr == "command":
-                if isinstance(target.value, ast.Name) and target.value.id == "cli":
-                    command_name = dec.args[0].value
-                else:
-                    grp = (target.value.id.removesuffix("_group")
-                           if isinstance(target.value, ast.Name) else None)
-                    grp = {"config_data": "config-data",
-                           "api_release": "api-release"}.get(grp, grp)
-                    command_name = f"{grp} {dec.args[0].value}" if grp else dec.args[0].value
-    if not command_name:
-        continue
-    command_kinds[command_name] = emitted_kinds("cli", node)
+for command_tree in command_trees:
+    for node in ast.walk(command_tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        command_name = None
+        for dec in node.decorator_list:
+            target = dec.func if isinstance(dec, ast.Call) else dec
+            # @cli.command("x") / @profile_group.command("list")
+            if isinstance(dec, ast.Call) and dec.args and isinstance(dec.args[0], ast.Constant):
+                attr = target.attr if isinstance(target, ast.Attribute) else None
+                if attr == "command":
+                    if isinstance(target.value, ast.Name) and target.value.id == "cli":
+                        command_name = dec.args[0].value
+                    else:
+                        grp = (target.value.id.removesuffix("_group")
+                               if isinstance(target.value, ast.Name) else None)
+                        grp = {"config_data": "config-data",
+                               "api_release": "api-release"}.get(grp, grp)
+                        command_name = f"{grp} {dec.args[0].value}" if grp else dec.args[0].value
+        if not command_name:
+            continue
+        command_kinds[command_name] = emitted_kinds("cli", node)
 
 
 # Declared kinds from the index table ("| cmd ... | one-liner | kind |").

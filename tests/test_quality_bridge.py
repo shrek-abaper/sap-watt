@@ -39,7 +39,8 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(data["findings"][0]["exempted"])
 
     def test_native_lint_issues_require_target_source_and_report_binding(self):
-        from sap_adt import artifacts, policy
+        from sap_adt import policy
+        from sap_adt.evidence import artifacts
         report = [{"description": "Use a named constant", "key": "rule", "file": "zcl_a.clas.abap",
                    "start": {"row": 1, "col": 2}, "end": {"row": 1, "col": 3}, "severity": "Warning"}]
         snapshot = {"sha256": "sourcehash", "uri": "/sap/bc/adt/oo/classes/zcl_a/source/main"}
