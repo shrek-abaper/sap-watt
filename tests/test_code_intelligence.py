@@ -87,6 +87,7 @@ class CodeIntelligenceTests(unittest.TestCase):
                      b'adtcore:uri="/sap/bc/adt/oo/classes/zcl_target/source/main#start=12,4"/>'),
             text="")
         with patch.object(self.h, "read_source_main", return_value=self.h.AdtResult(text=source)), \
+                patch.object(self.h, "_base", return_value="https://sap.example.invalid"), \
                 patch.object(self.h, "make_adt_request", return_value=response) as request:
             result = self.ci.goto_definition("class", "ZCL_A", line=1, column=7)
         self.assertFalse(result.is_error, result.text)
@@ -104,6 +105,7 @@ class CodeIntelligenceTests(unittest.TestCase):
         source = "CLASS zcl_a DEFINITION.\n"
         response = types.SimpleNamespace(content=b"<root/>", text="<root/>")
         with patch.object(self.h, "read_source_main", return_value=self.h.AdtResult(text=source)), \
+                patch.object(self.h, "_base", return_value="https://sap.example.invalid"), \
                 patch.object(self.h, "make_adt_request", return_value=response):
             result = self.ci.goto_definition("class", "ZCL_A", line=1, column=7)
         self.assertFalse(result.is_error)
