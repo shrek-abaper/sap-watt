@@ -303,10 +303,10 @@ Direction, not commitments; each item ships only with offline regression and rea
 
 | Theme | Goal |
 |---|---|
-| **Change sets** | Multi-object plans bound by one hash: lock all, verify each, activate together, report every stage — from changing an object to delivering a requirement |
+| **Change sets** | Extend hash-bound multi-object preflight and requirement-level evidence from ordered writes and combined activation to full delivery orchestration |
 | **Object lifecycle** | Create programs, classes (incl. local and test includes), function groups, then DDIC and CDS, within allowed namespaces and packages |
 | **Gates in the write path** | Syntax check, ATC and ABAP Unit as configurable pre-write gates whose results feed the transport gate as evidence |
-| **Policy and audit** | Package/namespace allow-lists per environment; a local audit trail of every plan hash, transport and stage result |
+| **Policy and audit** | Extend package/namespace policy verification and sanitized audit coverage from change sets to additional mutation workflows |
 | **Compatibility matrix** | Feature detection via ADT discovery; protocol facts verified on additional releases (7.50 / ECC, S/4HANA 2023) |
 | **Enterprise authentication** | SSO / X.509 first, then OAuth for SAP BTP |
 | **Scenario evaluation** | Sandbox benchmarks for requirement → code → test → transport, measuring agent success and unsafe-action rates |

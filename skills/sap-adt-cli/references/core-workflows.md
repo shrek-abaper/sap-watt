@@ -251,6 +251,17 @@ and unattempted operations. Previous writes remain; no atomicity, automatic
 rollback, source restoration, deletion of created objects or replay is claimed.
 `WRITE_INCOMPLETE` after a final gate failure does not mean nothing changed.
 
+From CLI 1.6.10, a real CLI change-set target also writes
+`~/.sap-adt-cli/change-set-audit.jsonl` (mode 0600 where supported). Events bind
+the run ID, plan hash, target fingerprint, explicit manifest transports,
+operation/stage/status and error code. They do not contain source, diffs,
+passwords or lock handles. Failure to persist the initial `started` event
+prevents the first mutation; a later audit failure stops subsequent operations
+and leaves the result incomplete. `data.audit.path`, `run_id`, `captured_at`
+and `completed_at` are returned with the operation evidence. Direct one-object
+write commands enforce the same package/namespace policy but do not create a
+change-set audit run.
+
 ## Compatibility and verification
 
 `credentials doctor --coverage` adds `object_operations`: implementation

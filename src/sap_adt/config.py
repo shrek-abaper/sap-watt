@@ -73,6 +73,9 @@ class SapConfig:
     debug_source: str = "default"       # profile | default | env | hard-refused
     allow_execute: bool = False
     execute_source: str = "default"
+    # None means unrestricted; an explicitly empty list denies every object.
+    allowed_packages: Optional[List[str]] = None
+    allowed_namespaces: Optional[List[str]] = None
 
     def base_url(self) -> str:
         from urllib.parse import urlparse
@@ -176,6 +179,29 @@ def validate_profile_name(name: str) -> str:
             "Use letters, digits, '_' or '-' only (e.g. dev, qas-1, prd_hq)."
         )
     return name
+
+
+def validate_policy_list(value: Any, field: str) -> Optional[List[str]]:
+    """Validate and normalize one object-policy dimension."""
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)):
+        raise ValueError(f"{field} must be a list of nonempty strings")
+    if len(value) > 100:
+        raise ValueError(f"{field} may contain at most 100 entries")
+    result = []
+    for entry in value:
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError(f"{field} must contain only nonempty strings")
+        result.append(entry.strip())
+    return result
+
+
+def _env_policy_list(key: str, dotenv: dict, field: str) -> Optional[List[str]]:
+    value = _env_value(key, dotenv)
+    if value is None:
+        return None
+    return validate_policy_list([part.strip() for part in value.split(",")], field)
 
 
 class ConfigError(Exception):
@@ -432,6 +458,10 @@ def _config_from_section(
             debug_source=dsrc,
             allow_execute=allow_execute,
             execute_source=esrc,
+            allowed_packages=validate_policy_list(
+                section.get("allowed_packages"), "allowed_packages"),
+            allowed_namespaces=validate_policy_list(
+                section.get("allowed_namespaces"), "allowed_namespaces"),
         )
     except KeyError as e:
         _fail(f"Profile '{name}' in {CONFIG_FILE} is missing required field {e}. Re-run `configure --profile {name}`.")
@@ -463,6 +493,8 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
             "SAP_ALLOW_TRANSPORT",
             "SAP_ALLOW_DEBUG",
             "SAP_ALLOW_EXECUTE",
+            "SAP_ALLOWED_PACKAGES",
+            "SAP_ALLOWED_NAMESPACES",
             "SAP_ENVIRONMENT",
         ]
         selected = profile or _profile_override or os.getenv("SAP_PROFILE")
@@ -476,6 +508,10 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
         allow_write, allow_transport = raw_write, raw_transport
         allow_debug = _env_bool("SAP_ALLOW_DEBUG", dotenv)
         allow_execute = _env_bool("SAP_ALLOW_EXECUTE", dotenv)
+        allowed_packages = _env_policy_list(
+            "SAP_ALLOWED_PACKAGES", dotenv, "SAP_ALLOWED_PACKAGES")
+        allowed_namespaces = _env_policy_list(
+            "SAP_ALLOWED_NAMESPACES", dotenv, "SAP_ALLOWED_NAMESPACES")
         wsrc = tsrc = "env"
         dsrc = "env"
         if environment == "prd":
@@ -506,6 +542,8 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
             debug_source=dsrc,
             allow_execute=allow_execute,
             execute_source="hard-refused" if environment == "prd" else "env",
+            allowed_packages=allowed_packages,
+            allowed_namespaces=allowed_namespaces,
         ), _env_source(source_keys, dotenv)
     return None, None
 
@@ -596,6 +634,8 @@ def save_profile(
     allow_debug: Optional[bool] = None,
     allow_execute: Optional[bool] = None,
     environment: Optional[str] = None,
+    allowed_packages: Optional[List[str]] = None,
+    allowed_namespaces: Optional[List[str]] = None,
 ) -> SapConfig:
     """Create/update one profile and make it the active profile.
 
@@ -628,6 +668,13 @@ def save_profile(
                 section[key] = existing[key]
         else:
             section[key] = bool(val)
+    for key, val in (("allowed_packages", allowed_packages),
+                     ("allowed_namespaces", allowed_namespaces)):
+        if val is None:
+            if key in existing:
+                section[key] = validate_policy_list(existing[key], key)
+        else:
+            section[key] = validate_policy_list(val, key)
     profiles[name] = section
     raw["active_profile"] = name
 
@@ -660,7 +707,36 @@ def save_profile(
         debug_source=dsrc,
         allow_execute=e,
         execute_source=esrc,
+        allowed_packages=section.get("allowed_packages"),
+        allowed_namespaces=section.get("allowed_namespaces"),
     )
+
+
+_POLICY_UNSET = object()
+
+
+def update_profile_policy(
+    name: str,
+    *,
+    allowed_packages: Any = _POLICY_UNSET,
+    allowed_namespaces: Any = _POLICY_UNSET,
+) -> Dict[str, Optional[List[str]]]:
+    """Replace or clear policy dimensions without changing other profile data."""
+    validate_profile_name(name)
+    raw = _read_raw()
+    if raw is None:
+        _fail(f"Could not parse {CONFIG_FILE}. Fix or remove the file.")
+    profiles = raw.get("profiles") or {}
+    if name not in profiles:
+        raise ProfileNotFoundError(f"Profile '{name}' does not exist")
+    section = profiles[name]
+    for key, value in (("allowed_packages", allowed_packages),
+                       ("allowed_namespaces", allowed_namespaces)):
+        if value is not _POLICY_UNSET:
+            section[key] = validate_policy_list(value, key)
+    _write_raw(raw)
+    return {key: section.get(key) for key in
+            ("allowed_packages", "allowed_namespaces")}
 
 
 def set_global_capabilities(allow_write: bool, allow_transport: bool) -> None:
@@ -716,6 +792,8 @@ def save_config_from_flags(
     global_transport: Optional[bool] = None,
     allow_debug: Optional[bool] = None,
     allow_execute: Optional[bool] = None,
+    allowed_packages: Optional[List[str]] = None,
+    allowed_namespaces: Optional[List[str]] = None,
 ) -> SapConfig:
     raw = _read_raw() or {}
     name = profile or os.getenv("SAP_PROFILE") or raw.get("active_profile") or DEFAULT_PROFILE_NAME
@@ -770,6 +848,8 @@ def save_config_from_flags(
         allow_debug=allow_debug,
         allow_execute=allow_execute,
         environment=environment,
+        allowed_packages=allowed_packages,
+        allowed_namespaces=allowed_namespaces,
     )
     if not profile_scope:
         # Non-scoped call (legacy wizard/flag path): write top-level keys.

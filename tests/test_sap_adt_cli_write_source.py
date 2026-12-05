@@ -146,6 +146,17 @@ class CanonicalisationTests(_Base):
             self.sw.decode_local(b"\xff")
         self.assertEqual(self.sw.sha256_text(NEW_CANON), sha(NEW_CANON))
 
+    def test_plan_hash_binds_target_policy_and_resolved_package(self):
+        plan = self.plan()
+        original = plan.plan_sha256
+        plan.target["fingerprint"] = "a" * 64
+        plan.target["object_policy"] = {
+            "allowed_packages": ["ZDEV*"], "allowed_namespaces": None}
+        bound_target = plan.plan_sha256
+        self.assertNotEqual(original, bound_target)
+        plan.package = "ZDEV_PACKAGE"
+        self.assertNotEqual(bound_target, plan.plan_sha256)
+
 
 class WorkflowTests(_Base):
     def test_happy_path_with_activation_is_verified(self):

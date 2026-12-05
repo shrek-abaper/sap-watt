@@ -13,10 +13,11 @@ from zipfile import ZipFile, is_zipfile
 from . import artifacts
 
 KINDS = ("transport", "source", "diff", "unit", "quality", "configuration",
-         "diagnosis", "git", "attachment")
+         "diagnosis", "git", "change-set", "attachment")
 PRIMARY = {"unit": "results.json", "quality": "quality.json", "diagnosis": "diagnosis.json",
            "git": "mapping.json", "transport": "transport.json", "source": "source.json",
-           "configuration": "configuration.json", "diff": "diff.json"}
+           "configuration": "configuration.json", "diff": "diff.json",
+           "change-set": "result.json"}
 DEFAULT_REQUIRED = ("transport", "source", "unit", "quality", "git")
 
 
@@ -83,6 +84,59 @@ def _target(value, expected):
     return True
 
 
+def _inspect_change_set(document):
+    from .adt import lifecycle
+    gaps = []
+    plan = document.get("plan")
+    if not isinstance(plan, dict):
+        return [{"code": "CHANGE_SET_PLAN_MISSING"}], []
+    claimed = plan.get("plan_sha256")
+    unsigned = {key: value for key, value in plan.items() if key != "plan_sha256"}
+    if not isinstance(claimed, str) or claimed != lifecycle.digest(unsigned):
+        gaps.append({"code": "CHANGE_SET_PLAN_HASH_MISMATCH"})
+    if document.get("outcome") != "completed":
+        gaps.append({"code": "CHANGE_SET_NOT_COMPLETED",
+                     "outcome": document.get("outcome")})
+    expected = [op.get("id") for op in plan.get("operations", []) if isinstance(op, dict)]
+    operations = document.get("operations")
+    if not isinstance(operations, list):
+        gaps.append({"code": "CHANGE_SET_OPERATION_EVIDENCE_MISSING"})
+    else:
+        by_id = {op.get("id"): op for op in operations if isinstance(op, dict)}
+        if set(by_id) != set(expected) or len(by_id) != len(operations):
+            gaps.append({"code": "CHANGE_SET_OPERATION_EVIDENCE_MISSING"})
+        for operation_id in expected:
+            result = by_id.get(operation_id) or {}
+            if result.get("error") or result.get("evidence") is None:
+                gaps.append({"code": "CHANGE_SET_OPERATION_NOT_VERIFIED",
+                             "operation": operation_id})
+    if plan.get("activate") is True and document.get("activation") != "verified":
+        gaps.append({"code": "CHANGE_SET_ACTIVATION_NOT_VERIFIED",
+                     "status": document.get("activation")})
+    if plan.get("unit"):
+        gates = [g for g in document.get("gates", []) if g.get("kind") == "unit"]
+        summary = ((gates[-1].get("evidence") or {}).get("summary") if gates else None) or {}
+        if (len(gates) != 1 or summary.get("status") != "passed"
+                or summary.get("executed", 0) <= 0):
+            gaps.append({"code": "CHANGE_SET_UNIT_GATE_NOT_VERIFIED"})
+    expected_atc = plan.get("atc") or []
+    if expected_atc:
+        gates = [g for g in document.get("gates", []) if g.get("kind") == "atc"]
+        if len(gates) != len(expected_atc):
+            gaps.append({"code": "CHANGE_SET_ATC_GATE_NOT_VERIFIED"})
+        for gate in gates:
+            evidence = gate.get("evidence") or {}
+            if gate.get("error") or any(
+                    f.get("severity") == "error" and not f.get("exempted")
+                    for f in evidence.get("findings", [])):
+                gaps.append({"code": "CHANGE_SET_ATC_GATE_NOT_PASSED",
+                             "object": gate.get("object")})
+    numbers = plan.get("transports") or []
+    if not isinstance(numbers, list):
+        numbers = []
+    return gaps, [number for number in numbers if isinstance(number, str)]
+
+
 def _inspect(kind, document, manifest, fingerprint, transports, now, max_age_hours):
     if not isinstance(document, dict):
         raise ValueError("Evidence primary report must be a JSON object")
@@ -139,11 +193,21 @@ def _inspect(kind, document, manifest, fingerprint, transports, now, max_age_hou
     if kind == "configuration" and (document.get("complete_within_selection") is False
                                     or document.get("observed_only") is True):
         gaps.append({"code": "CONFIGURATION_SELECTION_INCOMPLETE"})
+    numbers = []
+    if kind == "change-set":
+        change_gaps, numbers = _inspect_change_set(document)
+        gaps.extend(change_gaps)
+        if not numbers:
+            gaps.append({"code": "ARTIFACT_TRANSPORT_UNBOUND"})
     number = document.get("transport") or context.get("transport")
     if isinstance(number, dict):
         number = number.get("trkorr")
-    if number is not None and number not in transports:
-        raise ValueError("Artifact transport is outside the declared requirement transports")
+    if number is None and len(numbers) == 1:
+        number = numbers[0]
+    declared_numbers = numbers or ([number] if number is not None else [])
+    for transport_number in declared_numbers:
+        if transport_number not in transports:
+            raise ValueError("Artifact transport is outside the declared requirement transports")
     if kind in ("transport", "git") and number is None:
         gaps.append({"code": "ARTIFACT_TRANSPORT_UNBOUND"})
     if kind == "transport":
@@ -151,7 +215,7 @@ def _inspect(kind, document, manifest, fingerprint, transports, now, max_age_hou
         for obj in document.get("objects", []):
             if "source_fetched" in obj and (not obj["source_fetched"] or obj.get("source_file") not in paths):
                 gaps.append({"code": "TRANSPORT_DECLARED_SOURCE_UNAVAILABLE", "object": obj})
-    return gaps, number
+    return gaps, number, declared_numbers
 
 
 def pack(requirement, transports, assets, fingerprint, output_file, *,
@@ -189,12 +253,12 @@ def pack(requirement, transports, assets, fingerprint, output_file, *,
         if digest in seen:
             raise ValueError("The same artifact cannot satisfy multiple evidence categories")
         seen.add(digest)
-        local_gaps, number, manifest = [], None, {}
+        local_gaps, number, transport_numbers, manifest = [], None, [], {}
         archive = is_zipfile(BytesIO(raw))
         if kind != "attachment":
             document, manifest = (_package(raw, kind) if archive else (artifacts.parse_json(raw), {}))
-            local_gaps, number = _inspect(kind, document, manifest, fingerprint,
-                                         transports, now, max_age_hours)
+            local_gaps, number, transport_numbers = _inspect(
+                kind, document, manifest, fingerprint, transports, now, max_age_hours)
             observed.add(kind)
             if kind == "transport" and number:
                 covered.add(number)
@@ -203,7 +267,8 @@ def pack(requirement, transports, assets, fingerprint, output_file, *,
         name = f"evidence/{index:03d}-{kind}" + (".zip" if archive else ".json" if kind != "attachment" else ".bin")
         members[name] = raw
         records.append({"kind": kind, "path": name, "original_name": Path(path).name,
-                        "sha256": digest, "transport": number, "evidence_gaps": local_gaps,
+                        "sha256": digest, "transport": number, "transports": transport_numbers,
+                        "evidence_gaps": local_gaps,
                         "inner_manifest_verified": bool(manifest)})
         gaps.extend({**gap, "asset": name} for gap in local_gaps)
     for missing in sorted(set(required) - observed):

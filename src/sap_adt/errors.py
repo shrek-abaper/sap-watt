@@ -325,6 +325,8 @@ def classify(
             return decision(PROFILE_NOT_FOUND, text)
         if name == "ConfigError":
             return decision(CONFIG_MISSING, text)
+        if name == "PolicyDenied":
+            return decision(WRITE_DISABLED, text)
         if isinstance(exc, ValueError) and not status:
             # ParseError (bad payload) and local argument validation
             # (unknown object type, missing --group, ...) are distinct.

@@ -319,6 +319,7 @@ before using them and do not retry them through an older compatible CLI.
 | `update [--check] [--major] [--yes]` | explicit CLI update; same-major stable by default; no SAP configuration needed; read references/updating.md before applying | — |
 | `configure [--profile N]` | save a profile (flags = non-interactive JSON; no flags = interactive wizard) | — |
 | `profile list\|use\|remove` | manage environments | — |
+| `profile policy [NAME] [--package GLOB] [--namespace PREFIX] [--clear-packages\|--clear-namespaces\|--reset]` | view/replace/clear package and namespace restrictions (CLI 1.6.10+); no flags = view; package/namespace options are repeatable | — |
 | `credentials set\|forget\|status\|doctor [--coverage]` | keystore management; `doctor --coverage` = command/resource matrix for this system | — |
 | `discovery` | ADT resources this system exposes (href/title/content-types) | capabilities |
 | `system info [information\|components\|clients\|landscape]` | read one Atom system feed; no user enumeration | scalar |
@@ -366,7 +367,7 @@ before using them and do not retry them through an older compatible CLI.
 | `get-definition <domain\|data-element\|srvb\|table-type\|ddlx\|drul\|dtdc\|dteb\|db-procedure-proxy\|ktd> <N>` | XML definition in scalar envelope; only domain/data-element writes are supported | scalar |
 | `write-definition <domain\|data-element> <N> --file F [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | reviewed XML PUT under lock/readback/unlock; no implicit activation or existing DDIC storage conversion | scalar |
 | `delete-object <TYPE> <N> [--group G] [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | one customer object with independent absence readback; table/container/published-or-unknown SRVB deletion refused | scalar |
-| `apply-change-set --file F [--dry-run] [--yes --expect-plan-sha256 H]` | bounded dependency DAG, verified writes, combined activation/readback, final Unit/ATC gates; separate create/source phases, no rollback | scalar |
+| `apply-change-set --file F [--dry-run] [--yes --expect-plan-sha256 H]` | bounded dependency DAG, package/namespace policy, sanitized JSONL audit, verified writes, combined activation/readback, final Unit/ATC gates; separate create/source phases, no rollback | scalar |
 | `get-rap <cds\|bdef\|srvd\|srvb\|ddlx\|drul\|dtdc> <N>` | explicit CDS/RAP and related sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
 | `odata-read <SERVICE_ROOT> [--entity-set E] [--top N] [--max-bytes N]` | same-origin runtime metadata or bounded entity GET; no actions, redirects, arbitrary query or next-page traversal | scalar\|rows |
 | `debug serve` | bounded foreground HTTP owner; --ttl/--idle seconds, per-action gate; ready/final JSONL | debug |
@@ -387,7 +388,7 @@ before using them and do not retry them through an older compatible CLI.
 | `git status` | --repo ROOT: porcelain state, rename paths, branch and HEAD; no SAP credentials required | scalar |
 | `git map` | TR --repo ROOT --mapping-file FILE [--commit REF] [--verify-transport]; explicit object/file links, optional current SAP membership verification | scalar |
 | `git export` | Same arguments plus --output-file NEW.zip; changed mapped ABAP/XML/JSON files and existing .abapgit.xml; delta evidence, not a certified importable abapGit repository | scalar |
-| `delivery pack` | REQUIREMENT --transport TR (repeatable) --asset KIND=PATH (repeatable) --target-fingerprint SHA --output-file NEW.zip; verifies nested hashes/target/TR/age, explicit missing evidence, no SAP calls or test replay | scalar |
+| `delivery pack` | REQUIREMENT --transport TR (repeatable) --asset KIND=PATH (repeatable; KIND includes change-set) --target-fingerprint SHA --output-file NEW.zip; verifies nested hashes/target/TR/age, change-set plan hash/outcome/activation/gates, explicit missing evidence, no SAP calls or test replay | scalar |
 | `get-transport <TRKORR>` | request/task metadata and deduplicated objects; read-only | records |
 | `diagnose --output-file NEW.zip` | exactly one --dump-id ID or --message TEXT; optional --feed-uri/--query, --max-entries/--max-dumps/--max-chars; bounded dump/feed/termination-source evidence, literal candidate correlation only, gaps exit 1 | scalar |
 | `get-object <TYPE> <N> [--max-nodes N]` | message-class, lock-object, enhancement-spot, badi (named BAdI spot and declared definitions), badi-implementation, enhancement-implementation, source-enhancement; enhancement-point lists lexical declarations in the named owner program | scalar |

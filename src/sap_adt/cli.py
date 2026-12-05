@@ -927,6 +927,14 @@ def configure(url, username, password, client, language, no_verify_ssl,
         run_configure_wizard(profile=profile)
 
 
+def _policy_text(value):
+    if value is None:
+        return "ALL (unrestricted)"
+    if not value:
+        return "NONE (deny all)"
+    return ", ".join(value)
+
+
 @cli.command(help_group=_SETUP_HELP, help_order=40,
              short_help="Show local connection settings.")
 def status():
@@ -936,10 +944,15 @@ def status():
         _gate(errors.CONFIG_MISSING,
               f"Not configured. Run: {command_name()} configure "
               "(manage environments with 'profile list').")
+    object_policy = {
+        "allowed_packages": getattr(config, "allowed_packages", None),
+        "allowed_namespaces": getattr(config, "allowed_namespaces", None),
+    }
     if output.get_format() == "json":
         _local_output({
             "target": policy.target(config), "language": config.language,
             "verify_ssl": config.verify_ssl,
+            "object_policy": object_policy,
             "capabilities": {k: getattr(config, k) for k in (
                 "allow_write", "allow_transport", "allow_debug", "allow_execute")},
         }, "")
@@ -980,6 +993,8 @@ def status():
         + ("HARD-REFUSED (environment=prd)" if config.execute_source == "hard-refused"
            else f"{'ENABLED' if config.allow_execute else 'DISABLED'} (source: {config.execute_source})")
     )
+    click.echo(f"Allowed packages:   {_policy_text(object_policy['allowed_packages'])}")
+    click.echo(f"Allowed namespaces: {_policy_text(object_policy['allowed_namespaces'])}")
     click.echo(f"Config source:   {source}")
 
 
@@ -1015,6 +1030,68 @@ def profile_list():
         f"Legacy global fallback switches — write: {'ENABLED' if allow_write else 'DISABLED'}, "
         f"transport write: {'ENABLED' if allow_transport else 'DISABLED'}"
     )
+
+
+@profile_group.command("policy")
+@click.argument("name", required=False)
+@click.option("--package", "packages", multiple=True,
+              help="Replace allowed package globs (repeat for each pattern).")
+@click.option("--namespace", "namespaces", multiple=True,
+              help="Replace allowed object-name namespace prefixes (repeat for each).")
+@click.option("--clear-packages", is_flag=True, help="Set allowed_packages to unrestricted (null).")
+@click.option("--clear-namespaces", is_flag=True, help="Set allowed_namespaces to unrestricted (null).")
+@click.option("--reset", is_flag=True, help="Clear both policy dimensions.")
+def profile_policy(name, packages, namespaces, clear_packages, clear_namespaces, reset):
+    """View or replace object restrictions for one profile.
+
+    No change flags displays the current policy. Null means unrestricted;
+    an explicitly empty list in config.json denies every object in that
+    dimension. NAME defaults to the selected/active profile.
+    """
+    if reset and any((packages, namespaces, clear_packages, clear_namespaces)):
+        raise click.UsageError("--reset cannot be combined with replacement or clear flags")
+    if packages and clear_packages:
+        raise click.UsageError("--package cannot be combined with --clear-packages")
+    if namespaces and clear_namespaces:
+        raise click.UsageError("--namespace cannot be combined with --clear-namespaces")
+
+    raw = config_module._read_raw()
+    if raw is None:
+        _gate(errors.CONFIG_MISSING,
+              f"Could not parse {config_module.CONFIG_FILE}. Fix or remove the file.")
+    try:
+        selected = config_module._select_profile_name(raw, explicit=name)
+        if selected is None:
+            raise ProfileNotFoundError(
+                "No profile selected and no active profile is configured.")
+        changing = reset or bool(packages or namespaces or clear_packages or clear_namespaces)
+        if changing:
+            updates = {}
+            if reset:
+                updates = {"allowed_packages": None, "allowed_namespaces": None}
+            else:
+                if packages:
+                    updates["allowed_packages"] = list(packages)
+                elif clear_packages:
+                    updates["allowed_packages"] = None
+                if namespaces:
+                    updates["allowed_namespaces"] = list(namespaces)
+                elif clear_namespaces:
+                    updates["allowed_namespaces"] = None
+            rules = config_module.update_profile_policy(selected, **updates)
+        else:
+            section = (raw.get("profiles") or {})[selected]
+            rules = {key: section.get(key) for key in
+                     ("allowed_packages", "allowed_namespaces")}
+    except (ConfigError, ProfileNotFoundError, ValueError) as exc:
+        _emit_error(errors.classify(exc))
+
+    text = (
+        f"Profile: {selected}\n"
+        f"Allowed packages:   {_policy_text(rules['allowed_packages'])}\n"
+        f"Allowed namespaces: {_policy_text(rules['allowed_namespaces'])}"
+    )
+    _local_output({"profile": selected, **rules}, text)
 
 
 @profile_group.command("use")
@@ -2328,12 +2405,18 @@ def _sha256_option(value):
 
 def _write_target(config) -> dict:
     return {
-        "profile": getattr(config, "profile_name", None),
-        "environment": getattr(config, "environment", None),
+        **policy.target(config),
         "url": getattr(config, "url", None),
-        "client": getattr(config, "client", None),
         "user": getattr(config, "username", None),
+        "audit_file": str(config_module.CONFIG_DIR / "change-set-audit.jsonl"),
     }
+
+
+def _authorize_mutation_object(target, name, *, package=None, uri=None):
+    try:
+        return policy.authorize_object(target, name, package=package, uri=uri)
+    except Exception as exc:
+        _emit_error(errors.classify(exc))
 
 
 _DIFF_PREVIEW_LINES = 200
@@ -2398,6 +2481,7 @@ def create_object_cmd(object_type, object_name, package, description, transport,
     config = _load_config()
     _require_config(config)
     _require_write(config)
+    _authorize_mutation_object(policy.target(config), object_name, package=package)
     if output.get_format() == "xml":
         _gate(errors.BAD_REQUEST, "Creation plans have no XML output; use json or text.")
     if not dry_run and yes and not expect_plan_sha256:
@@ -2454,6 +2538,12 @@ def _reviewed_mutation(builder, *, dry_run, expect_plan_sha256, yes):
         with adt_client.isolated_session():
             try:
                 plan, execute = builder(config)
+                if plan.get("action") in ("write-definition", "delete"):
+                    obj = plan["object"]
+                    _authorize_mutation_object(
+                        plan["target"], obj["name"],
+                        package=(plan.get("metadata") or {}).get("package"),
+                        uri=obj["uri"])
             except Exception as exc:
                 _emit_error(errors.classify(exc))
             if expect_plan_sha256 and plan["plan_sha256"] != expect_plan_sha256:
@@ -2699,6 +2789,8 @@ def write_source_cmd(object_type, object_name, source_file, group, transport, ac
             part=part, check_before_write=check_before_write,
             create_part=create_part, baseline_absent=bool((base.meta or {}).get("absent")),
         )
+        plan.package = _authorize_mutation_object(
+            plan.target, object_name, uri=uri)
         if expect_plan_sha256 and expect_plan_sha256 != plan.plan_sha256:
             _emit_error(errors.decision(errors.BASELINE_CHANGED,
                         "write plan differs from the reviewed plan; nothing was written",
@@ -2790,6 +2882,11 @@ def activate_cmd(object_type, object_name, group, yes):
     config = _load_config()
     _require_config(config)
     _require_write(config)
+    try:
+        uri = handlers.get_object_uri(object_type, object_name, group=group)
+    except ValueError as exc:
+        _gate(errors.BAD_REQUEST, str(exc))
+    _authorize_mutation_object(policy.target(config), object_name, uri=uri)
     preview = [
         "Action  : Activate object",
         f"Object  : {object_type.upper()} {object_name.upper()}",
@@ -3384,7 +3481,7 @@ def delivery_group():
 @click.option("--asset", "assets", multiple=True, required=True, help="KIND=PATH; see executor reference.")
 @click.option("--target-fingerprint", required=True, callback=lambda _c, _p, v: _sha256_option(v))
 @click.option("--require-kind", "required", multiple=True,
-              type=click.Choice(["transport", "source", "diff", "unit", "quality", "configuration", "diagnosis", "git"]),
+              type=click.Choice(["transport", "source", "diff", "unit", "quality", "configuration", "diagnosis", "git", "change-set"]),
               default=("transport", "source", "unit", "quality", "git"))
 @click.option("--max-age-hours", type=click.IntRange(1, 8760), default=168)
 @click.option("--output-file", required=True, type=click.Path(dir_okay=False))

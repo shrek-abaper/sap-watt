@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .. import errors
+from .. import errors, policy
 from . import development, handlers, lifecycle, source_write, unit_regression
 
 
@@ -94,14 +94,18 @@ def prepare(path, target):
     for key in by_id:
         visit(key)
     items = []
+    transports = set()
     for key in order:
         op = by_id[key]
         kind, name, group = op["type"], op["name"].upper(), op.get("group")
         uri = development.object_uri(kind, name, group)
         item = {"id": key, "action": op["action"], "operation": op}
+        if op.get("transport"):
+            transports.add(op["transport"].upper())
         if op["action"] == "create-object":
             if manifest.get("activate") or manifest.get("unit") or manifest.get("atc"):
                 raise ValueError("creation is a separate reviewed phase before source/activation/test")
+            package = policy.authorize_object(target, name, package=op.get("package"))
             options = {k: op[k] for k in (
                 "package", "description", "transport", "group", "software_component",
                 "transport_layer", "service_definition", "binding_protocol", "binding_category") if k in op}
@@ -112,14 +116,20 @@ def prepare(path, target):
             if op["action"] == "write-definition":
                 item["plan"] = lifecycle.plan(kind, name, target=target,
                     transport=op.get("transport"), group=group, content=content)
+                package = policy.authorize_object(
+                    target, name, package=(item["plan"].get("metadata") or {}).get("package"),
+                    uri=uri)
             else:
+                package = policy.authorize_object(target, name, uri=uri)
                 baseline = handlers.read_source_main(uri, part=op.get("part", "main"))
                 if baseline.is_error:
                     raise ValueError("unobserved baseline; create objects in a separately reviewed phase: " + baseline.text)
                 plan = source_write.WritePlan(kind, name, group, uri, op.get("transport"),
                     False, target, source_write.canonical_source(baseline.text), content,
-                    part=op.get("part", "main"), check_before_write=op.get("check", True))
+                    part=op.get("part", "main"), check_before_write=op.get("check", True),
+                    package=package)
                 item["plan"] = {**plan.__dict__, "plan_sha256": plan.plan_sha256}
+        item["package"] = package
         items.append(item)
     unit = manifest.get("unit")
     if unit is not None:
@@ -152,24 +162,54 @@ def prepare(path, target):
         raise ValueError("XML definitions require separate explicit activation before regression")
     data = {"action": "apply-change-set", "target": target, "manifest": str(manifest_path),
             "manifest_sha256": lifecycle.digest(manifest), "operations": items,
+            "transports": sorted(transports),
             "activate": activate, "unit": unit, "atc": atc,
             "semantics": "sequential verified writes; no atomicity or automatic rollback"}
     data["plan_sha256"] = lifecycle.digest(data)
     return data
 
 
+class _AuditFailure(Exception):
+    pass
+
+
 def execute(plan):
+    from .. import audit
+    target = plan.get("target") or {}
+    audit_path = target.get("audit_file")
+    run_id = audit.new_run_id()
     data = {"plan": plan, "operations": [], "activation": "not_attempted",
-            "gates": [], "outcome": "not_changed", "unattempted": []}
+            "gates": [], "outcome": "not_changed", "unattempted": [],
+            "run_id": run_id, "captured_at": audit.utc_now(), "completed_at": None,
+            "audit": {"enabled": bool(audit_path), "path": audit_path, "events": 0},
+            "evidence_gaps": []}
+    audit_failed = False
+
+    def record(event, **fields):
+        nonlocal audit_failed
+        if not audit_path:
+            return
+        try:
+            audit.append_change_set_event(
+                audit_path, run_id=run_id, plan_sha256=plan.get("plan_sha256"),
+                event=event, target=target, transports=plan.get("transports"), **fields)
+            data["audit"]["events"] += 1
+        except Exception as exc:
+            audit_failed = True
+            data["evidence_gaps"].append({"code": "AUDIT_WRITE_FAILED"})
+            raise _AuditFailure("local audit event could not be persisted") from exc
+
     try:
         current = prepare(plan["manifest"], plan["target"])
         if current["plan_sha256"] != plan["plan_sha256"]:
             raise ValueError("manifest, source files or SAP baselines changed after confirmation")
+        record("started", status="accepted")
         for item in plan["operations"]:
             op, prepared = item["operation"], item["plan"]
             data["outcome"] = "incomplete"
             data["operations"].append({"id": item["id"], "evidence": None,
                                        "error": "outcome unknown; inspect before retrying"})
+            record("operation", operation_id=item["id"], stage="start", status="unknown")
             if item["action"] == "create-object":
                 result = development.create(prepared)
             elif item["action"] == "write-definition":
@@ -185,6 +225,9 @@ def execute(plan):
                     text=failure.message if failure else "")
             data["operations"][-1] = {"id": item["id"], "evidence": result.data,
                                       "error": result.text if result.is_error else None}
+            record("operation", operation_id=item["id"], stage="finish",
+                   status="failed" if result.is_error else "accepted",
+                   error_code=result.error_code)
             if result.is_error:
                 raise ValueError("operation failed or outcome unknown: " + item["id"])
         if plan["activate"]:
@@ -194,6 +237,7 @@ def execute(plan):
                 uri = handlers.get_object_uri(op["type"], op["name"], group=op.get("group"))
                 objects[uri] = {"type": op["type"], "name": op["name"], "group": op.get("group")}
             data["activation"] = "unknown"
+            record("activation", stage="start", status="unknown")
             result = handlers.activate_objects(list(objects.values()))
             if result.is_error:
                 raise ValueError(result.text)
@@ -206,26 +250,50 @@ def execute(plan):
                         or source_write.canonical_source(active.text) != prepared["content"]):
                     raise ValueError("combined activation/readback not verified")
             data["activation"] = "verified"
+            record("activation", stage="finish", status="verified")
         if plan["unit"]:
             result = unit_regression.run(plan["unit"])
             data["gates"].append({"kind": "unit", "evidence": result.data})
-            if result.is_error or result.meta.get("partial") or result.meta.get("no_tests_found") or result.data["summary"]["status"] != "passed":
+            passed = (not result.is_error and not result.meta.get("partial")
+                      and not result.meta.get("no_tests_found")
+                      and result.data["summary"]["status"] == "passed")
+            record("gate", stage="finish", status="passed" if passed else "failed",
+                   error_code=result.error_code)
+            if not passed:
                 raise ValueError("final Unit gate did not pass")
         for obj in plan["atc"]:
             result = handlers.run_atc(obj["type"], obj["name"], group=obj.get("group"),
                                       variant=obj.get("variant", "STANDARD"), max_results=1000)
             data["gates"].append({"kind": "atc", "object": obj, "evidence": result.data})
             meta = result.meta or {}
-            if (result.is_error or meta.get("partial") or meta.get("result_incomplete")
+            passed = not (result.is_error or meta.get("partial") or meta.get("result_incomplete")
                     or meta.get("unparsed_nodes") or len((result.data or {}).get("findings", [])) >= 1000 or any(
                     f.get("severity") == "error" and not f.get("exempted")
-                    for f in (result.data or {}).get("findings", []))):
+                    for f in (result.data or {}).get("findings", [])))
+            record("gate", operation_id=obj["name"], stage="finish",
+                   status="passed" if passed else "failed", error_code=result.error_code)
+            if not passed:
                 raise ValueError("final ATC gate did not pass")
         data["outcome"] = "completed"
+        data["completed_at"] = audit.utc_now()
+        record("finished", status="completed")
         return handlers.AdtResult(kind="scalar", data=data)
     except (Exception, KeyboardInterrupt) as exc:
+        data["completed_at"] = audit.utc_now()
         data["unattempted"] = [i["id"] for i in plan["operations"][len(data["operations"]):]]
+        if not audit_failed:
+            try:
+                record("finished", status="incomplete",
+                       error_code=getattr(exc, "code", None))
+            except _AuditFailure:
+                pass
+        if isinstance(exc, _AuditFailure) and data["outcome"] == "not_changed":
+            code = errors.WRITE_DISABLED
+        elif data["outcome"] == "incomplete":
+            code = errors.WRITE_INCOMPLETE
+        else:
+            code = errors.BASELINE_CHANGED
         return handlers.AdtResult(kind="scalar", data=data, is_error=True,
-            error_code=errors.WRITE_INCOMPLETE if data["outcome"] == "incomplete" else errors.BASELINE_CHANGED,
+            error_code=code,
             text=(str(exc) or "Interrupted; remote state is unconfirmed") +
                  "; completed changes remain; do not replay automatically")

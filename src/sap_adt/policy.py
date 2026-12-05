@@ -1,27 +1,99 @@
 """Operation annotations and explicit target binding; never grants permission."""
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 from urllib.parse import urlsplit
 
 
+class PolicyDenied(ValueError):
+    """An object is outside the configured package/namespace policy."""
+
+
+def object_rules(target):
+    rules = target.get("object_policy")
+    if rules is None:
+        return {}
+    if not isinstance(rules, dict):
+        raise PolicyDenied("Invalid object policy; operation denied")
+    return rules
+
+
+def _policy_patterns(rules, key):
+    from .config import validate_policy_list
+    try:
+        return validate_policy_list(rules.get(key), key)
+    except ValueError as exc:
+        raise PolicyDenied(f"Invalid {key}; operation denied") from exc
+
+
+def authorize_object(target, name, *, package=None, uri=None):
+    """Authorize one object against both configured policy dimensions.
+
+    Returns the confirmed package when package attribution was supplied or
+    resolved. Missing package metadata is denied rather than treated as safe.
+    """
+    rules = object_rules(target)
+    namespaces = _policy_patterns(rules, "allowed_namespaces")
+    packages = _policy_patterns(rules, "allowed_packages")
+
+    if namespaces is not None:
+        object_name = name.casefold() if isinstance(name, str) else ""
+        if not any(object_name.startswith(prefix.casefold()) for prefix in namespaces):
+            raise PolicyDenied(f"Object '{name}' is outside the allowed namespaces")
+
+    if packages is not None:
+        if not package:
+            if not uri:
+                raise PolicyDenied(
+                    f"Package for object '{name}' is unavailable; operation denied")
+            try:
+                from .adt import development
+                package = development.metadata(uri)["package"]
+            except Exception as exc:
+                raise PolicyDenied(
+                    f"Package for object '{name}' could not be confirmed; "
+                    "operation denied") from exc
+        if not isinstance(package, str) or not package.strip():
+            raise PolicyDenied(
+                f"Package for object '{name}' is unconfirmed; operation denied")
+        package_name = package.casefold()
+        if not any(fnmatch.fnmatchcase(package_name, pattern.casefold())
+                   for pattern in packages):
+            raise PolicyDenied(
+                f"Package '{package}' for object '{name}' is not allowed")
+    return package
+
+
 def target(config):
-    parsed = urlsplit(config.base_url())
+    base_url = (config.base_url() if callable(getattr(config, "base_url", None))
+                else getattr(config, "url", ""))
+    parsed = urlsplit(base_url or "")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    hostname = parsed.hostname.lower() if parsed.hostname else None
     identity = {
-        "origin": f"{parsed.scheme.lower()}://{parsed.hostname.lower()}:{port}",
-        "client": str(config.client),
-        "environment": config.environment,
+        "origin": (f"{parsed.scheme.lower()}://{hostname}:{port}"
+                   if hostname else None),
+        "client": str(getattr(config, "client", "")),
+        "environment": getattr(config, "environment", "dev"),
     }
     fingerprint = hashlib.sha256(
         json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+    object_policy = {
+        "allowed_packages": getattr(config, "allowed_packages", None),
+        "allowed_namespaces": getattr(config, "allowed_namespaces", None),
+    }
     return {
-        **identity, "profile": config.profile_name,
-        "connection_source": "environment" if config.from_environment else "profile",
+        **identity, "profile": getattr(config, "profile_name", None),
+        "connection_source": "environment" if getattr(config, "from_environment", False) else "profile",
         "fingerprint": fingerprint,
         "identity_verification": "configured-target-not-server-attested",
+        # Keep both flat fields for mutation-target persistence and the nested
+        # form consumed by object_rules(target).
+        **object_policy,
+        "object_policy": object_policy,
     }
 
 

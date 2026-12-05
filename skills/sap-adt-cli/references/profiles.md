@@ -48,6 +48,32 @@ else profile value if declared; else legacy global.
   pause execution or let application code write business data even when
   source writes are disabled. Keep per-action approval and scoped cleanup.
 
+## Package and namespace policy (CLI 1.6.10+)
+
+Use `profile policy` to restrict generic source mutations independently of the
+write flag. Package values are case-insensitive glob patterns such as `ZDEV*`
+or `$TMP`; namespace values are case-insensitive object-name prefixes such as
+`ZCL_` or `/ACME/`. When both dimensions are configured, both must match.
+
+```bash
+sap-adt profile policy qas --package 'ZDEV*' --package '$TMP' --namespace ZCL_
+sap-adt profile policy qas --clear-packages   # null = unrestricted
+sap-adt profile policy qas --reset            # clear both dimensions
+```
+
+No change flags displays the current values. `null`/absent means unrestricted;
+an explicitly stored `[]` denies every object in that dimension. Package
+attribution is read from ADT object properties and must be confirmed when a
+package allow-list is active. A denied create, source write, definition update,
+deletion, activation or change-set operation exits 3 with `WRITE_DISABLED`
+before that mutation. Execution-owned temporary `$TMP` Classes and debugger
+controls remain governed by their separate permissions, not this source policy.
+
+Complete environment/dotenv connections can set
+`SAP_ALLOWED_PACKAGES=ZDEV*,$TMP` and `SAP_ALLOWED_NAMESPACES=ZCL_,ZIF_` as
+comma-separated values. Process environment overrides dotenv and profiles as
+usual. `status` prints the effective non-secret policy.
+
 ## Agent rules
 
 - When the user names an environment ("在 QAS 看一下 / check in PRD"), run

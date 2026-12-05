@@ -122,6 +122,9 @@ class SapAdtCliConfigTests(unittest.TestCase):
                 "SAP_ALLOW_WRITE": "",
                 "SAP_ALLOW_TRANSPORT": "",
                 "SAP_ALLOW_DEBUG": "",
+                "SAP_ALLOW_EXECUTE": "",
+                "SAP_ALLOWED_PACKAGES": "",
+                "SAP_ALLOWED_NAMESPACES": "",
                 "SAP_ENVIRONMENT": "",
                 "SAP_PROFILE": "",
             },
@@ -387,6 +390,186 @@ class SapAdtCliConfigTests(unittest.TestCase):
             self.assertEqual(result.exit_code, 0, result.output)
             self.assertTrue(module.load_config(profile="qas").allow_debug)
             self.assertFalse(module.load_config(profile="dev").allow_debug)
+
+    def test_policy_defaults_to_none_and_explicit_empty_lists_survive_unrelated_saves(self):
+        connection = dict(url="https://qas.example.invalid", username="OFFLINE",
+                          password="offline", client="000")
+        with self.clear_sap_env():
+            saved = self.module.save_profile(name="qas", **connection)
+        missing = object()
+        self.assertIs(getattr(saved, "allowed_packages", missing), None)
+        self.assertIs(getattr(saved, "allowed_namespaces", missing), None)
+
+        with self.clear_sap_env():
+            self.module.save_profile(
+                name="qas", allowed_packages=[], allowed_namespaces=[], **connection)
+            self.module.save_profile(
+                name="qas", allow_debug=True, verify_ssl=False, **connection)
+            loaded = self.module.load_config(profile="qas")
+        self.assertEqual(loaded.allowed_packages, [])
+        self.assertEqual(loaded.allowed_namespaces, [])
+        self.assertTrue(loaded.allow_debug)
+        self.assertFalse(loaded.verify_ssl)
+        section = json.loads(self.config_file.read_text())["profiles"]["qas"]
+        self.assertEqual(section["allowed_packages"], [])
+        self.assertEqual(section["allowed_namespaces"], [])
+        self.assertEqual(section["url"], connection["url"])
+        self.assertEqual(section["username"], connection["username"])
+        self.assertEqual(section["client"], connection["client"])
+
+    def test_policy_lists_reject_invalid_values_and_accept_100_entries(self):
+        connection = dict(url="https://qas.example.invalid", username="OFFLINE",
+                          password="offline", client="000")
+        for field in ("allowed_packages", "allowed_namespaces"):
+            for invalid in ("Z*", [""], ["   "], ["Z*"] * 101):
+                with self.subTest(field=field, invalid=invalid), self.clear_sap_env():
+                    with self.assertRaises(ValueError):
+                        self.module.save_profile(
+                            name="qas", **{field: invalid}, **connection)
+        with self.clear_sap_env():
+            saved = self.module.save_profile(
+                name="qas", allowed_packages=["Z*"] * 100,
+                allowed_namespaces=["Z"] * 100, **connection)
+        self.assertEqual(len(saved.allowed_packages), 100)
+        self.assertEqual(len(saved.allowed_namespaces), 100)
+
+        raw = json.loads(self.config_file.read_text())
+        raw["profiles"]["qas"]["allowed_packages"] = [""]
+        self.config_file.write_text(json.dumps(raw))
+        with self.clear_sap_env(), self.assertRaises(ValueError):
+            self.module.load_config(profile="qas")
+
+    def test_complete_environment_policy_lists_are_trimmed_and_process_wins_over_dotenv(self):
+        self.write_dotenv("\n".join([
+            "SAP_URL=https://dotenv.example.invalid", "SAP_USERNAME=OFFLINE",
+            "SAP_PASSWORD=offline", "SAP_CLIENT=000",
+            "SAP_ALLOWED_PACKAGES=ZDOT*",
+            "SAP_ALLOWED_NAMESPACES=ZDOT_",
+        ]))
+        with self.clear_sap_env():
+            dotenv_config = self.module.load_config()
+        self.assertEqual(dotenv_config.allowed_packages, ["ZDOT*"])
+        self.assertEqual(dotenv_config.allowed_namespaces, ["ZDOT_"])
+
+        with self.clear_sap_env(), patch.dict(os.environ, {
+                "SAP_ALLOWED_PACKAGES": "Z*, $TMP",
+                "SAP_ALLOWED_NAMESPACES": "ZCL_, ZIF_"}):
+            process_config = self.module.load_config()
+        self.assertEqual(process_config.allowed_packages, ["Z*", "$TMP"])
+        self.assertEqual(process_config.allowed_namespaces, ["ZCL_", "ZIF_"])
+
+        self.write_dotenv("\n".join([
+            "SAP_URL=https://dotenv.example.invalid", "SAP_USERNAME=OFFLINE",
+            "SAP_PASSWORD=offline", "SAP_CLIENT=000",
+        ]))
+        with self.clear_sap_env():
+            unset_config = self.module.load_config()
+        self.assertIsNone(unset_config.allowed_packages)
+        self.assertIsNone(unset_config.allowed_namespaces)
+
+    def _isolated_cli_config(self):
+        cli_module, module = load_cli_module()
+        module.CONFIG_DIR = self.config_file.parent
+        module.CONFIG_FILE = self.config_file
+        module._OLD_CONFIG_DIR = self.old_config_file.parent
+        module._OLD_CONFIG_FILE = self.old_config_file
+        module._DOTENV_OVERRIDE = self.env_path
+        module.credentials.set_registry_override([self.keystore])
+        return cli_module, module
+
+    def test_configure_preserves_policy_and_status_shows_it(self):
+        cli_module, module = self._isolated_cli_config()
+        with self.clear_sap_env():
+            module.save_profile(
+                name="qas", url="https://qas.example.invalid", username="OFFLINE",
+                password="offline", client="000", allow_debug=True,
+                allowed_packages=["Z*", "$TMP"], allowed_namespaces=["ZCL_"])
+            result = CliRunner().invoke(
+                cli_module.cli,
+                ["--profile", "qas", "configure", "--allow-debug"])
+            self.assertEqual(result.exit_code, 0, result.output)
+            status = CliRunner().invoke(cli_module.cli, ["status"])
+            self.assertEqual(status.exit_code, 0, status.output)
+            status_json = CliRunner().invoke(
+                cli_module.cli, ["--format", "json", "status"])
+            self.assertEqual(status_json.exit_code, 0, status_json.output)
+        config = module.load_config(profile="qas")
+        self.assertEqual(config.allowed_packages, ["Z*", "$TMP"])
+        self.assertEqual(config.allowed_namespaces, ["ZCL_"])
+        self.assertIn("Allowed packages:   Z*, $TMP", status.output)
+        self.assertIn("Allowed namespaces: ZCL_", status.output)
+        data = json.loads(status_json.output)["data"]
+        expected = {"allowed_packages": ["Z*", "$TMP"],
+                    "allowed_namespaces": ["ZCL_"]}
+        self.assertEqual(data["object_policy"], expected)
+        self.assertEqual(data["target"]["object_policy"], expected)
+
+    def test_profile_policy_view_replace_clear_reset_and_conflicts(self):
+        cli_module, module = self._isolated_cli_config()
+        runner = CliRunner()
+        with self.clear_sap_env():
+            module.save_profile(
+                name="qas", url="https://qas.example.invalid", username="OFFLINE",
+                password="offline", client="000", allow_debug=True,
+                allowed_packages=["OLD*"], allowed_namespaces=["ZOLD_"])
+
+            viewed = runner.invoke(cli_module.cli, ["profile", "policy"])
+            self.assertEqual(viewed.exit_code, 0, viewed.output)
+            self.assertIn("Allowed packages:   OLD*", viewed.output)
+
+            replaced = runner.invoke(cli_module.cli, [
+                "profile", "policy", "qas", "--package", "Z*",
+                "--package", "$TMP", "--namespace", "ZCL_"])
+            self.assertEqual(replaced.exit_code, 0, replaced.output)
+            config = module.load_config(profile="qas")
+            self.assertEqual(config.allowed_packages, ["Z*", "$TMP"])
+            self.assertEqual(config.allowed_namespaces, ["ZCL_"])
+
+            cleared = runner.invoke(cli_module.cli, [
+                "profile", "policy", "qas", "--clear-packages"])
+            self.assertEqual(cleared.exit_code, 0, cleared.output)
+            config = module.load_config(profile="qas")
+            self.assertIsNone(config.allowed_packages)
+            self.assertEqual(config.allowed_namespaces, ["ZCL_"])
+
+            reset = runner.invoke(cli_module.cli, [
+                "profile", "policy", "qas", "--reset"])
+            self.assertEqual(reset.exit_code, 0, reset.output)
+            config = module.load_config(profile="qas")
+            self.assertIsNone(config.allowed_packages)
+            self.assertIsNone(config.allowed_namespaces)
+
+            module.save_profile(
+                name="qas", allowed_packages=["KEEP*"],
+                allowed_namespaces=["ZKEEP_"],
+                url="https://qas.example.invalid", username="OFFLINE",
+                password="offline", client="000")
+            for args in (
+                    ["--reset", "--package", "Z*"],
+                    ["--reset", "--namespace", "Z"],
+                    ["--reset", "--clear-packages"],
+                    ["--reset", "--clear-namespaces"],
+                    ["--package", "Z*", "--clear-packages"],
+                    ["--namespace", "Z", "--clear-namespaces"]):
+                conflict = runner.invoke(
+                    cli_module.cli, ["profile", "policy", "qas"] + args)
+                self.assertNotEqual(conflict.exit_code, 0, args)
+                config = module.load_config(profile="qas")
+                self.assertEqual(config.allowed_packages, ["KEEP*"])
+                self.assertEqual(config.allowed_namespaces, ["ZKEEP_"])
+
+            payload_result = runner.invoke(
+                cli_module.cli, ["--format", "json", "profile", "policy", "qas"])
+            self.assertEqual(payload_result.exit_code, 0, payload_result.output)
+            data = json.loads(payload_result.output)["data"]
+            self.assertEqual(data["profile"], "qas")
+            self.assertEqual(data["allowed_packages"], ["KEEP*"])
+            self.assertEqual(data["allowed_namespaces"], ["ZKEEP_"])
+
+        section = json.loads(self.config_file.read_text())["profiles"]["qas"]
+        self.assertEqual(section["url"], "https://qas.example.invalid")
+        self.assertEqual(section["username"], "OFFLINE")
+        self.assertTrue(section["allow_debug"])
 
     def test_wizard_debug_defaults_off_and_opt_in_does_not_enable_writes(self):
         for answer, expected in (("", False), ("y", True)):

@@ -26,11 +26,11 @@ class ChangeSetTests(unittest.TestCase):
             {"id": "a", "action": "write-source", "type": "class", "name": "ZCL_A",
              "file": "a.abap", "check": False}]
 
-    def prepare(self, operations=None, **options):
+    def prepare(self, operations=None, *, target=None, **options):
         self.path.write_text(json.dumps({"schema_version": 1,
                                         "operations": operations or self.operations, **options}))
         with patch.object(self.h, "read_source_main", return_value=self.h.AdtResult(text="old")):
-            return self.cs.prepare(self.path, {"profile": "dev"})
+            return self.cs.prepare(self.path, target or {"profile": "dev"})
 
     def test_dependency_order_and_hash_bind_all_sources_and_options(self):
         plan = self.prepare()
@@ -40,6 +40,24 @@ class ChangeSetTests(unittest.TestCase):
         self.assertNotEqual(plan["plan_sha256"], self.prepare()["plan_sha256"])
         changed = self.prepare(activate=True)
         self.assertTrue(changed["activate"])
+
+    def test_namespace_policy_denies_an_operation(self):
+        target = {"profile": "dev", "object_policy": {
+            "allowed_packages": None, "allowed_namespaces": ["ZCL_ALLOWED"]}}
+        with self.assertRaises(self.cli.policy.PolicyDenied):
+            self.prepare([self.operations[1]], target=target)
+
+    def test_package_policy_is_resolved_and_transports_are_bound(self):
+        operation = {**self.operations[1], "transport": "DEVK900001"}
+        target = {"profile": "dev", "object_policy": {
+            "allowed_packages": ["ZDEV*"], "allowed_namespaces": None}}
+        with patch.object(self.cs.development, "metadata",
+                          return_value={"package": "ZDEV_PACKAGE"}) as metadata:
+            plan = self.prepare([operation], target=target)
+        metadata.assert_called_once_with("/sap/bc/adt/oo/classes/zcl_a")
+        self.assertEqual(plan["operations"][0]["package"], "ZDEV_PACKAGE")
+        self.assertEqual(plan["transports"], ["DEVK900001"])
+        self.assertEqual(plan["target"]["object_policy"]["allowed_packages"], ["ZDEV*"])
 
     def test_cycles_duplicates_unknown_keys_and_escaping_files_are_refused(self):
         variants = [
@@ -69,6 +87,42 @@ class ChangeSetTests(unittest.TestCase):
         activate.assert_not_called()
         self.assertEqual(result.data["unattempted"], ["b"])
         self.assertEqual(result.data["operations"][0]["id"], "a")
+
+    def test_successful_execution_appends_sanitized_audit_events(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = Path(directory) / "audit.jsonl"
+            plan = self.prepare()
+            plan["target"]["audit_file"] = str(audit_path)
+            with patch.object(self.cs, "prepare", return_value=plan), \
+                    patch.object(self.sw, "execute", side_effect=lambda p, **_: self.sw.WriteReport(p)):
+                result = self.cs.execute(plan)
+            self.assertFalse(result.is_error, result.text)
+            events = [json.loads(line) for line in audit_path.read_text().splitlines()]
+        names = [event["event"] for event in events]
+        self.assertIn("started", names)
+        self.assertIn("operation", names)
+        self.assertEqual(names[-1], "finished")
+        self.assertTrue(all(event["plan_sha256"] == plan["plan_sha256"] for event in events))
+        self.assertEqual(len({event["run_id"] for event in events}), 1)
+        serialized = json.dumps(events)
+        self.assertNotIn("new A", serialized)
+        self.assertNotIn("baseline", serialized.lower())
+        self.assertEqual(result.data["audit"]["events"], len(events))
+        self.assertTrue(result.data["captured_at"])
+        self.assertTrue(result.data["completed_at"])
+
+    def test_initial_audit_failure_prevents_first_mutation(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            plan = self.prepare([self.operations[1]])
+            plan["target"]["audit_file"] = directory
+            with patch.object(self.cs, "prepare", return_value=plan), \
+                    patch.object(self.sw, "execute") as write:
+                result = self.cs.execute(plan)
+        self.assertTrue(result.is_error)
+        write.assert_not_called()
+        self.assertIn("audit", result.data["evidence_gaps"][0]["code"].lower())
 
     def test_schema_version_is_integer_and_options_are_action_specific(self):
         for version in (True, 1.0, "1"):

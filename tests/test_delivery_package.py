@@ -78,6 +78,45 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("REQUIRED_EVIDENCE_MISSING", codes)
         self.assertEqual(result["assembly"]["status"], "incomplete")
 
+    def change_set_document(self):
+        from sap_adt.adt import lifecycle
+        plan = {
+            "action": "apply-change-set", "target": self.target,
+            "activate": False, "unit": None, "atc": [],
+            "transports": [self.tr],
+            "operations": [{"id": "a", "action": "write-source"}],
+        }
+        plan["plan_sha256"] = lifecycle.digest(plan)
+        return {
+            "target": self.target, "captured_at": datetime.now(timezone.utc).isoformat(),
+            "plan": plan, "outcome": "completed",
+            "operations": [{"id": "a", "error": None, "evidence": {"status": "verified"}}],
+            "activation": "not_attempted", "gates": [],
+        }
+
+    def test_completed_change_set_is_verified_without_replay(self):
+        selected = self.package("change-set", self.change_set_document())
+        data = self.pack([selected], required=["change-set"])
+        codes = {gap["code"] for gap in data["evidence_gaps"]}
+        self.assertFalse({code for code in codes if code.startswith("CHANGE_SET_")}, codes)
+        self.assertNotIn("ARTIFACT_TRANSPORT_UNBOUND", codes)
+
+    def test_incomplete_or_tampered_change_set_never_looks_complete(self):
+        doc = self.change_set_document()
+        doc["outcome"] = "incomplete"
+        selected = self.package("change-set", doc, suffix="-incomplete")
+        data = self.pack([selected], required=["change-set"])
+        self.assertIn("CHANGE_SET_NOT_COMPLETED", {g["code"] for g in data["evidence_gaps"]})
+        (self.root / "delivery.zip").unlink()
+
+        doc = self.change_set_document()
+        doc["plan"]["activate"] = True
+        selected = self.package("change-set", doc, suffix="-tampered")
+        data = self.pack([selected], required=["change-set"])
+        codes = {g["code"] for g in data["evidence_gaps"]}
+        self.assertIn("CHANGE_SET_PLAN_HASH_MISMATCH", codes)
+        self.assertIn("CHANGE_SET_ACTIVATION_NOT_VERIFIED", codes)
+
     def test_modified_archive_content_is_rejected_before_output_creation(self):
         selected = self.package("transport", {"transport": self.tr})
         path = Path(selected.split("=", 1)[1])

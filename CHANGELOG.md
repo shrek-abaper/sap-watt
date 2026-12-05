@@ -1,5 +1,31 @@
 # Changelog
 
+## CLI 1.6.10 — 2026-12-05
+
+- Add profile-scoped package glob and object-namespace prefix policy for
+  source creation, writes, definitions, deletion, activation and change sets.
+  `profile policy` manages the values; complete env connections support
+  `SAP_ALLOWED_PACKAGES` and `SAP_ALLOWED_NAMESPACES`. Absent/null remains
+  unrestricted, while an explicit empty list denies that dimension.
+- Bind resolved packages and target policy into change-set/write plans. Add
+  sanitized append-only JSONL audit events under the CLI config directory for
+  change-set start, operation, activation, gate and finish stages. Audit failure
+  before the first mutation prevents writes; later failure stops subsequent
+  operations and preserves incomplete/unknown evidence.
+- Add `change-set` delivery evidence validation for the top-level plan hash,
+  completed outcome, operation evidence, requested activation, final Unit/ATC
+  gates and explicit transports. Existing delivery kinds and default required
+  categories are unchanged.
+- Verification: 729 Python tests, command/output contract, generated runtime
+  snapshots and 49 npm tests passed. Isolated-HOME profile-policy CLI checks
+  and live `stg` package attribution/allow-deny decisions passed. A disposable
+  `$TMP` program was created, written and activated through a reviewed
+  change-set plan, then deleted and confirmed absent by search. Its six audit
+  events and delivery change-set hash/outcome/operation validation passed;
+  audit content contained no source, baseline, diff, password or lock handle.
+  Multi-object partial failure, real transport-bound evidence and audit-write
+  failure after mutation remain fixture-tested rather than live-certified.
+
 ## CLI 1.6.9 / plugin/docs 1.4.0 — 2026-12-05
 
 - Add 32 command paths across ATC governance, API release states, object/CDS

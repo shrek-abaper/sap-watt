@@ -90,6 +90,7 @@ class WritePlan:
     check_before_write: bool = False
     create_part: bool = False
     baseline_absent: bool = False
+    package: Optional[str] = None
 
     def __post_init__(self):
         source_path(self.object_uri, self.part)
@@ -124,6 +125,9 @@ class WritePlan:
             "create_part": self.create_part, "baseline_absent": self.baseline_absent,
             "baseline_sha256": self.baseline_sha256,
             "content_sha256": self.content_sha256,
+            "target_fingerprint": self.target.get("fingerprint"),
+            "object_policy": self.target.get("object_policy"),
+            "package": self.package,
         }
         return hashlib.sha256(
             json.dumps(binding, sort_keys=True).encode("utf-8")).hexdigest()
@@ -135,7 +139,8 @@ class WritePlan:
                        "name": self.object_name.upper(),
                        "group": self.group.upper() if self.group else None,
                        "uri": self.object_uri, "part": self.part,
-                       "source_uri": source_path(self.object_uri, self.part)},
+                       "source_uri": source_path(self.object_uri, self.part),
+                       "package": self.package},
             "transport": {"requested": self.transport},
             "baseline": {"sha256": self.baseline_sha256,
                          "absent": self.baseline_absent,

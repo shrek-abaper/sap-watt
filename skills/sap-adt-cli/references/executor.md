@@ -125,7 +125,13 @@ sap-adt -f json delivery pack REQ-123 --transport DEVK900001 \
 
 `--transport` and `--asset KIND=PATH` are repeatable. Kinds: `transport`,
 `source`, `diff`, `unit`, `quality`, `configuration`, `diagnosis`, `git`,
-`attachment`. Standard executor ZIPs are verified against every inner asset's
+`change-set`, `attachment`. A `change-set` asset is the JSON envelope or `data`
+object returned by `apply-change-set`; it verifies the top-level plan hash,
+completed outcome, operation evidence, requested activation, Unit/ATC gates and
+explicit plan transports. Incomplete, tampered or unknown results remain gaps.
+The `change-set` kind is optional unless explicitly selected with
+`--require-kind change-set`; it does not replace independent TR evidence.
+Standard executor ZIPs are verified against every inner asset's
 declared size/hash, including the exact member set, without extracting files.
 JSON inputs need structured data, a target and capture timestamp; unbound or
 unknown-age reports remain explicit gaps. Local attachments are preserved but
