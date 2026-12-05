@@ -320,6 +320,8 @@ before using them and do not retry them through an older compatible CLI.
 | `configure [--profile N]` | save a profile (flags = non-interactive JSON; no flags = interactive wizard) | — |
 | `profile list\|use\|remove` | manage environments | — |
 | `profile policy [NAME] [--package GLOB] [--namespace PREFIX] [--clear-packages\|--clear-namespaces\|--reset]` | view/replace/clear package and namespace restrictions (CLI 1.6.10+); no flags = view; package/namespace options are repeatable | — |
+| `mcp serve` | read-only MCP stdio JSON-RPC adapter (CLI 1.6.11+); root `--profile`/target guards apply; no SAP call during initialize | — |
+| `mcp list-tools` | list explicit read-only MCP tool names and command paths (CLI 1.6.11+) | scalar |
 | `credentials set\|forget\|status\|doctor [--coverage]` | keystore management; `doctor --coverage` = command/resource matrix for this system | — |
 | `discovery` | ADT resources this system exposes (href/title/content-types) | capabilities |
 | `system info [information\|components\|clients\|landscape]` | read one Atom system feed; no user enumeration | scalar |
@@ -512,7 +514,8 @@ abapGit endpoint is guessed or ordinary ADT source relabelled as its serializati
 Layers: this file = operational contract; `references/` = task detail. Project history and dev fixtures live outside this skill (repository `docs/development/archive/` and `tests/fixtures/`). Links point only inward, and no behavior rule is more than one hop away.
 
 - `references/credentials.md` — first-time setup, keystore backends, `.env`/env overrides, credential commands
-- `references/profiles.md` — multi-environment management and agent rules
+- `references/profiles.md` — multi-environment management, target policy and agent rules
+- `references/mcp.md` — read-only MCP stdio launch, client configuration, tool catalog and error parity (CLI 1.6.11+)
 - `references/examples.md` — all command examples and workflows
 - `references/adt_api.md` — endpoint reference incl. verified S/4HANA 2021 protocol facts (old→new, dated)
 - `references/diagnostics-history.md` — feeds, per-part history, version and transport diffs; baseline semantics, limits and live verification scope (new commands require CLI source with these additions)

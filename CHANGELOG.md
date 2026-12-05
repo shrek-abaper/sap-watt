@@ -1,5 +1,22 @@
 # Changelog
 
+## CLI 1.6.11 — 2026-12-05
+
+- Add dependency-free `mcp serve` and `mcp list-tools`. The stdio JSON-RPC
+  server negotiates three MCP protocol versions and exposes an explicit
+  read-only catalog of object/source/DDIC/history/diagnostic commands.
+- Tool calls reuse the existing Click command tree, profile/target guards,
+  package policy and JSON envelopes. SAP failures retain `isError`, structured
+  evidence and exit tiers; no second HTTP client or permission layer is added.
+- Exclude source/transport mutations, execution/Unit/debug, configuration,
+  SQL/data preview, local file buffers and evidence-producing file writers
+  from the initial catalog.
+- Verification: 735 Python tests, 121-command contract, generated snapshots and
+  49 npm tests passed. A real `stg` stdio handshake listed 55 tools and completed
+  a bounded `search-object` call with the selected profile; stderr was empty
+  and stdout contained only the three JSON-RPC responses. MCP write tools and
+  non-stdio transports remain unverified/unsupported.
+
 ## CLI 1.6.10 — 2026-12-05
 
 - Add profile-scoped package glob and object-namespace prefix policy for

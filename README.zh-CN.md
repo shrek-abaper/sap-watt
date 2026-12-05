@@ -271,7 +271,7 @@ Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 | WorkBuddy | 优先从技能市场 / SkillHub 安装，手动导入作为备用；详见 [WorkBuddy 接入指南](docs/agents/workbuddy.md) |
 | Amazon Kiro、Cline、Trae 等工具 | 使用各自的 Skill 目录或导入界面；路径因工具而异 |
 
-不同 Agent 的发现路径不同，详见 [docs/agents/](docs/agents/)。
+**MCP 客户端（CLI 1.6.11+）：** 可运行 `sap-watt --profile dev mcp serve`（或 `sap-adt`）使用显式只读工具目录。该适配器复用同一套 CLI 授权、目标约束和 JSON 错误信封，不暴露写入、执行、调试或配置工具。客户端配置见 [MCP 参考](skills/sap-adt-cli/references/mcp.md)。
 
 ---
 

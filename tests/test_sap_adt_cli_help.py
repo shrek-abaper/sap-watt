@@ -40,7 +40,7 @@ class HelpTests(unittest.TestCase):
             "Compare source versions", "Transport requests", "Execute ABAP (explicit approval)",
         ])
         self.assertEqual(self.command_names(sections["Setup and maintenance"]),
-                         ["configure", "profile", "credentials", "status",
+                         ["configure", "profile", "mcp", "credentials", "status",
                           "discovery", "update"])
         self.assertEqual(self.command_names(sections["Test and diagnose"]),
                          ["check-source", "syntax-check", "atc", "run-atc", "quality-check",

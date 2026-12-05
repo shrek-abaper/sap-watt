@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # Single source of truth for the CLI version (spec §5: pyproject.toml is the
 # authority; runtime reads it via importlib.metadata, no second constant).
 name = "sap-adt-cli"
-version = "1.6.10"
+version = "1.6.11"
 description = "Watt SAP engineering core and compatible sap-adt CLI: governed ABAP operations and evidence."
 readme = "README.md"
 license = "MIT"
