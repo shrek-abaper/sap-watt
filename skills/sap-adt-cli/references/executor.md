@@ -105,6 +105,34 @@ bytes are used (not staged index blobs). Missing/deleted content is a gap.
 Existing `.abapgit.xml` can be included; no SAP abapGit serializer is invoked,
 and the delta archive is not certified as an importable abapGit repository.
 
+### Bidirectional Git/TR trace (CLI 1.6.13+)
+
+```bash
+sap-adt --profile dev -f json git trace DEVK900001 \
+  --repo /path/to/repo --mapping-file mapping.json \
+  --commit HEAD --history-limit 20 --output-file trace.json
+```
+
+`git trace` always performs read-only online TR membership verification.
+`git_to_transport` joins each explicit object/file mapping to local commit
+history and current TR membership. `transport_to_git` lists every observed TR
+object, its mapped files and changed files. TR objects absent from the mapping
+produce `TRANSPORT_OBJECT_UNMAPPED`; uncommitted mapped files and history
+limits are also explicit. Any gap exits 1 even when the envelope is `ok:true`.
+
+History covers up to 1000 scanned commits in the selected local ancestry, not
+all refs, remotes or rename history. `--commit REF` binds the changed-file set
+to that commit and uses its ancestry; without it, mapping changes come from the
+working tree and uncommitted files carry no fabricated commit SHA. `.abapgit.xml`
+presence and adjacent AFF JSON metadata pairs are reported without schema
+validation or a claim of server-side serialization. Commit messages and
+filenames never establish TR association by inference.
+
+The optional `trace.json` is an exclusive, private artifact with `captured_at`,
+target fingerprint, TR number and `transport_verified:true`, so it can be used
+as `--asset git=trace.json` by `delivery pack`. Unmapped/incomplete coverage and
+missing independent TR evidence still keep the delivery incomplete.
+
 ## Requirement delivery package
 
 First collect the already authorized evidence; packaging never runs SAP calls,

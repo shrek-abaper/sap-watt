@@ -3399,6 +3399,33 @@ def git_map(repo, **options):
     _git_evidence(path=repo, **options)
 
 
+@git_group.command("trace")
+@click.argument("trkorr")
+@click.option("--repo", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--mapping-file", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--commit", default=None, help="One Git revision whose ancestry and changed files bind the trace.")
+@click.option("--history-limit", type=click.IntRange(1, 100), default=20, show_default=True)
+@click.option("--output-file", type=click.Path(dir_okay=False), help="Write exclusive JSON evidence for delivery pack.")
+def git_trace(trkorr, repo, mapping_file, commit, history_limit, output_file):
+    """Join local file/commit history with current TR membership in both directions."""
+    from sap_adt import artifacts, git_bridge
+    config = _load_config()
+    _require_config(config)
+    if output_file and os.path.lexists(output_file):
+        _gate(errors.BAD_REQUEST, "Git trace output already exists")
+    try:
+        data = git_bridge.trace(repo, trkorr, mapping_file, config=config,
+                                commit=commit, history_limit=history_limit)
+        if output_file:
+            data["evidence_file"] = artifacts.write_json(output_file, data)
+    except Exception as exc:
+        _emit_error(errors.classify(exc))
+    _output(handlers.AdtResult(kind="scalar", data=data,
+                               meta={"partial": bool(data["evidence_gaps"])}))
+    if data["evidence_gaps"]:
+        sys.exit(1)
+
+
 @git_group.command("export")
 @_git_mapping_options
 @click.option("--output-file", required=True, type=click.Path(dir_okay=False))

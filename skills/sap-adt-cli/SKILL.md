@@ -393,6 +393,7 @@ before using them and do not retry them through an older compatible CLI.
 | `git status` | --repo ROOT: porcelain state, rename paths, branch and HEAD; no SAP credentials required | scalar |
 | `git map` | TR --repo ROOT --mapping-file FILE [--commit REF] [--verify-transport]; explicit object/file links, optional current SAP membership verification | scalar |
 | `git export` | Same arguments plus --output-file NEW.zip; changed mapped ABAP/XML/JSON files and existing .abapgit.xml; delta evidence, not a certified importable abapGit repository | scalar |
+| `git trace` | TR --repo R --mapping-file M [--commit REF] [--history-limit N] [--output-file NEW.json]; online current TR membership + local commit/file history in both directions; unmapped objects/uncommitted files remain explicit; no inferred commit/TR link or SAP serialization claim; gaps exit 1 | scalar |
 | `delivery pack` | REQUIREMENT --transport TR (repeatable) --asset KIND=PATH (repeatable; KIND includes change-set) --target-fingerprint SHA --output-file NEW.zip; verifies nested hashes/target/TR/age, change-set plan hash/outcome/activation/gates, explicit missing evidence, no SAP calls or test replay | scalar |
 | `get-transport <TRKORR>` | request/task metadata and deduplicated objects; read-only | records |
 | `diagnose --output-file NEW.zip` | exactly one --dump-id ID or --message TEXT; optional --feed-uri/--query, --max-entries/--max-dumps/--max-chars; bounded dump/feed/termination-source evidence, literal candidate correlation only, gaps exit 1 | scalar |

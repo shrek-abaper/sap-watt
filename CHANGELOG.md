@@ -1,5 +1,24 @@
 # Changelog
 
+## CLI 1.6.13 — 2026-12-05
+
+- Add `git trace TR --repo ... --mapping-file ...` for bidirectional traceability
+  between explicit object/file mappings, local commit history and current TR
+  membership. The reverse direction lists every unmapped TR object, and
+  uncommitted files remain separate from commit-bound evidence.
+- Report bounded Git history, `.abapgit.xml` presence and adjacent AFF metadata
+  pairs without schema validation, remote Git access or a claim of SAP
+  abapGit serialization. Optional exclusive JSON output carries target,
+  timestamp and TR binding into `delivery pack`.
+- Verification: 745 Python tests, 125-command contract, generated snapshots and
+  49 npm tests passed. On live `stg`, released request ECDK901619 exposed 38
+  objects; a temporary Git repository explicitly mapped one real Class. The
+  mapped object was verified in the TR and linked to one commit, 37 unmapped
+  objects were reported and the expected coverage exit was 1. The resulting
+  trace JSON passed delivery target/time/TR binding checks while preserving the
+  unmapped-object gap. History rename following, all-ref provenance and full
+  AFF schema validation remain outside this implementation.
+
 ## CLI 1.6.12 — 2026-12-05
 
 - Add `search-source` for literal, case-insensitive search over exact objects

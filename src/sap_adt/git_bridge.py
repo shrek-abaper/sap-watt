@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from . import artifacts
@@ -132,6 +133,7 @@ def mapping(path, trkorr, mapping_file, *, commit=None, verify_transport=False, 
             seen.add(name)
         rows.append({"object": {k: obj[k] for k in ("pgmid", "type", "name")},
                      "files": obj["files"], "changed_files": sorted(set(obj["files"]) & changed)})
+    actual = set()
     if verify_transport:
         if config is None:
             raise ValueError("Online transport verification requires an explicit connection")
@@ -151,9 +153,121 @@ def mapping(path, trkorr, mapping_file, *, commit=None, verify_transport=False, 
     return {"repository": str(root), "transport": trkorr.upper(), "commit": revision,
             "target": policy.target(config) if verify_transport else None,
             "mapping": rows, "unmapped_changed_files": sorted(changed - seen),
+            "transport_objects": [
+                {"pgmid": pgmid, "type": obj_type, "name": name}
+                for pgmid, obj_type, name in sorted(actual)
+            ],
             "transport_verified": verify_transport and not gaps, "evidence_gaps": gaps,
             "content_scope": "selected commit blobs" if revision else "current working-tree bytes, not index blobs",
             "scope": "explicit object/file mapping; commit provenance is not inferred"}
+
+
+def _file_history(root, revision, files, limit):
+    if not files:
+        return {}, None
+    try:
+        result = _git(root, "log", "--max-count=1000",
+                      "--format=%H%x1f%cI%x1f%s", "--name-only", "-z",
+                      revision or "HEAD", "--", *files, allow_failure=True)
+    except (OSError, ValueError) as exc:
+        return {}, {"code": "GIT_HISTORY_UNAVAILABLE"}
+    if result.returncode:
+        return {}, {"code": "GIT_HISTORY_UNAVAILABLE"}
+    history, current = {}, None
+    wanted = set(files)
+    for token in result.stdout.decode("utf-8", errors="replace").split("\0"):
+        if "\x1f" in token:
+            parts = token.strip("\n").split("\x1f", 2)
+            if len(parts) == 3 and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", parts[0]):
+                current = {"sha": parts[0], "committed_at": parts[1], "subject": parts[2]}
+            else:
+                current = None
+            continue
+        name = token.strip("\n")
+        if current and name in wanted and len(history.setdefault(name, [])) < limit:
+            history[name].append(dict(current))
+    return history, None
+
+
+def trace(path, trkorr, mapping_file, *, config=None, commit=None, history_limit=20):
+    """Join local file/commit history with verified current TR object membership."""
+    if config is None:
+        raise ValueError("git trace requires online read-only transport verification")
+    if not 1 <= history_limit <= 100:
+        raise ValueError("history limit must be between 1 and 100")
+    data = mapping(path, trkorr, mapping_file, commit=commit,
+                   verify_transport=True, config=config)
+    root = Path(data["repository"])
+    rows = data["mapping"]
+    all_files = sorted({name for row in rows for name in row["files"]})
+    if len(all_files) > 200:
+        data["evidence_gaps"].append({"code": "GIT_HISTORY_FILE_LIMIT", "max_files": 200})
+    files = all_files[:200]
+    history, history_gap = _file_history(root, data["commit"], files, history_limit)
+    if history_gap:
+        data["evidence_gaps"].append(history_gap)
+
+    uncommitted = set() if data["commit"] else {
+        name for row in rows for name in row["changed_files"]}
+    by_identity = {}
+    git_to_transport = []
+    for row in rows:
+        key = tuple(row["object"][k] for k in ("pgmid", "type", "name"))
+        by_identity[key] = row
+        file_rows = []
+        for name in row["files"]:
+            file_rows.append({
+                "path": name, "changed": name in row["changed_files"],
+                "uncommitted": name in uncommitted,
+                "commits": history.get(name, []),
+            })
+        git_to_transport.append({**row, "transport_member": key in {
+            (obj["pgmid"], obj["type"], obj["name"]) for obj in data["transport_objects"]},
+            "files": file_rows})
+
+    transport_to_git, unmapped = [], []
+    for obj in data["transport_objects"]:
+        key = (obj["pgmid"], obj["type"], obj["name"])
+        row = by_identity.get(key)
+        item = {"object": obj, "mapped": row is not None,
+                "files": list(row["files"]) if row else [],
+                "changed_files": row["changed_files"] if row else []}
+        transport_to_git.append(item)
+        if row is None:
+            unmapped.append(obj)
+            data["evidence_gaps"].append({
+                "code": "TRANSPORT_OBJECT_UNMAPPED", "object": obj,
+                "message": "TR object has no explicit repository file mapping"})
+
+    config_file = root / ".abapgit.xml"
+    abapgit_config = bool(config_file.is_file()
+                          and config_file.resolve().is_relative_to(root))
+    aff_pairs = 0
+    for name in files:
+        if not name.endswith(".abap"):
+            continue
+        metadata_file = (root / name).with_suffix(".json")
+        if metadata_file.is_file() and metadata_file.resolve().is_relative_to(root):
+            aff_pairs += 1
+    data.update({
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "git_to_transport": git_to_transport,
+        "transport_to_git": transport_to_git,
+        "unmapped_transport_objects": unmapped,
+        "uncommitted_files": sorted(uncommitted),
+        "history": {"revision": data["commit"] or "HEAD", "limit_per_file": history_limit,
+                    "scanned_commit_cap": 1000, "follows_renames": False,
+                    "scope": "current local Git ancestry only; no fetch, all refs or remote provenance"},
+        "repository_format": {
+            "abapgit_config_present": abapgit_config,
+            "aff_source_metadata_pairs": aff_pairs,
+            "schema_validation": "not_performed",
+            "server_abapgit_serialization": False,
+        },
+        "trace_scope": "explicit object/file mapping plus current TR membership and local commit history; "
+                        "commit/TR association is never inferred from commit text or filenames",
+    })
+    return data
 
 
 def export(path, trkorr, mapping_file, output_file, **options):
