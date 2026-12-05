@@ -22,6 +22,15 @@ Includes the unreleased 1.6.10–1.6.13 development increments; no intermediate
   unmapped-object gap. History rename following, all-ref provenance and full
   AFF schema validation remain outside this implementation.
 
+### Release distribution
+
+Linux and Windows native runtimes passed diagnostics/debugger/execution or
+isolated npm dual-entry smoke as applicable. Windows-local npm regressions
+passed 43 with 6 platform-specific skips and 0 failures. Both macOS targets
+passed offline tests, native build and isolated npm installation in Actions run
+47527475346. The Windows Inno Setup installer was not rebuilt for 1.7.0; public
+registry installation and marketplace verification remain post-publish checks.
+
 ### Internal structure
 
 - Split transport-request, diagnostics/version-history and repository-read ADT
