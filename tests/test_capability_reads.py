@@ -14,6 +14,40 @@ class FakeResponse:
         self.text = self.content.decode("utf-8")
 
 
+class RepositoryTypeCatalogTests(unittest.TestCase):
+    def test_repository_types_parse_and_filter_descriptors(self):
+        read_types = getattr(handlers, "repository_types", None)
+        self.assertTrue(callable(read_types), "handlers.repository_types is not implemented")
+        payload = """<asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+ <asx:values><DATA>
+  <SEU_ADT_OBJECT_TYPE_DESCRIPTOR><OBJECT_TYPE>CLAS/OC</OBJECT_TYPE>
+   <OBJECT_TYPE_LABEL>Class</OBJECT_TYPE_LABEL><OBJNAME_MAXLENGTH>30</OBJNAME_MAXLENGTH>
+   <URI_TEMPLATE>/sap/bc/adt/oo/classes/{name}</URI_TEMPLATE>
+  </SEU_ADT_OBJECT_TYPE_DESCRIPTOR>
+  <SEU_ADT_OBJECT_TYPE_DESCRIPTOR><OBJECT_TYPE>TABL/DT</OBJECT_TYPE>
+   <OBJECT_TYPE_LABEL>Table</OBJECT_TYPE_LABEL><OBJNAME_MAXLENGTH>30</OBJNAME_MAXLENGTH>
+  </SEU_ADT_OBJECT_TYPE_DESCRIPTOR>
+ </DATA></asx:values></asx:abap>"""
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse(payload)) as request:
+            result = read_types(object_type="CLAS/OC")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["total"], 2)
+        self.assertEqual(result.data["types"][0]["OBJECT_TYPE"], "CLAS/OC")
+        self.assertEqual(result.data["types"][0]["OBJNAME_MAXLENGTH"], "30")
+        self.assertEqual(request.call_args.kwargs["method"], "POST")
+
+
+class AbapDocSourceTests(unittest.TestCase):
+    def test_get_class_can_request_abap_doc_enriched_source(self):
+        get_class = getattr(handlers, "get_class")
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse("class zexample.")) as request:
+            result = get_class("ZEXAMPLE", include_abap_doc=True)
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["source"], "class zexample.")
+        self.assertEqual(request.call_args.kwargs["params"],
+                         {"withAbapDocFromShortTexts": "true"})
+
+
 class SystemInformationTests(unittest.TestCase):
     def test_system_information_normalizes_atom_entries(self):
         # A missing system_info function or a parser that drops Atom IDs and
@@ -130,6 +164,25 @@ class RelatedSourceTests(unittest.TestCase):
         self.assertIn("/ddic/ddlx/sources/c_example/source/main", request.call_args.args[0])
 
 
+class TypeHierarchyTests(unittest.TestCase):
+    def test_type_hierarchy_posts_position_and_parses_entries(self):
+        hierarchy = getattr(handlers, "type_hierarchy", None)
+        self.assertTrue(callable(hierarchy), "handlers.type_hierarchy is not implemented")
+        xml = """<hierarchy:info xmlns:hierarchy="http://www.sap.com/adt/hierarchy"
+ xmlns:adtcore="http://www.sap.com/adt/core"><hierarchy:entries>
+ <hierarchy:entry adtcore:name="ZCHILD" adtcore:type="CLAS/OC"
+  adtcore:uri="/sap/bc/adt/oo/classes/zchild"/>
+ </hierarchy:entries></hierarchy:info>"""
+        uri = "/sap/bc/adt/oo/classes/zparent/source/main"
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse(xml)) as request:
+            result = hierarchy(uri, "class zparent definition.", line=1, column=6)
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["entries"][0]["name"], "ZCHILD")
+        self.assertEqual(request.call_args.kwargs["method"], "POST")
+        self.assertEqual(request.call_args.kwargs["params"],
+                         {"uri": uri + "#start=1,6", "type": "subTypes"})
+
+
 class FormatterTests(unittest.TestCase):
     def test_format_source_returns_sap_formatted_text_without_saving(self):
         format_source = getattr(handlers, "format_source", None)
@@ -174,6 +227,43 @@ class DataPreviewTests(unittest.TestCase):
             result = preview_data("cds", "I_CURRENCY", top=3)
         self.assertIs(result, expected)
         run_sql.assert_called_once_with("SELECT * FROM I_CURRENCY", max_rows=3)
+
+    def test_preview_metadata_extracts_columns_and_parameters(self):
+        read_metadata = getattr(handlers, "preview_metadata", None)
+        self.assertTrue(callable(read_metadata), "handlers.preview_metadata is not implemented")
+        payload = """<dataPreview:tableData xmlns:dataPreview="http://www.sap.com/adt/dataPreview">
+ <dataPreview:name>ZWATTV01</dataPreview:name>
+ <dataPreview:cdsEntityName>Z_WATT_CDS_P</dataPreview:cdsEntityName>
+ <dataPreview:columns><dataPreview:metadata dataPreview:name="MANDT" dataPreview:type="C"
+  dataPreview:length="3"/><dataPreview:dataSet/></dataPreview:columns>
+ <dataPreview:parameters><dataPreview:paramName>P_MANDT</dataPreview:paramName>
+  <dataPreview:paramType>clnt(3)</dataPreview:paramType><dataPreview:paramValue/>
+ </dataPreview:parameters></dataPreview:tableData>"""
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse(payload)):
+            result = read_metadata("cds", "Z_WATT_CDS_P")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["columns"][0]["name"], "MANDT")
+        self.assertEqual(result.data["parameters"][0]["name"], "P_MANDT")
+        self.assertEqual(result.data["parameters"][0]["type"], "clnt(3)")
+
+    def test_preview_binds_cds_parameters_as_quoted_literals(self):
+        preview_data = getattr(handlers, "preview_data", None)
+        self.assertTrue(callable(preview_data), "handlers.preview_data is not implemented")
+        expected = handlers.AdtResult(kind="rows", data={"columns": [], "rows": []})
+        with patch.object(handlers, "run_sql", return_value=expected) as run_sql:
+            result = preview_data("cds", "Z_CDS", parameters={"P_MANDT": "800"})
+        self.assertIs(result, expected)
+        run_sql.assert_called_once_with(
+            "SELECT * FROM Z_CDS( P_MANDT = '800' )", max_rows=20)
+
+    def test_preview_escapes_parameter_literal(self):
+        preview_data = getattr(handlers, "preview_data", None)
+        self.assertTrue(callable(preview_data), "handlers.preview_data is not implemented")
+        expected = handlers.AdtResult(kind="rows", data={"columns": [], "rows": []})
+        with patch.object(handlers, "run_sql", return_value=expected) as run_sql:
+            preview_data("cds", "Z_CDS", parameters={"P_TEXT": "a'b"})
+        run_sql.assert_called_once_with(
+            "SELECT * FROM Z_CDS( P_TEXT = 'a''b' )", max_rows=20)
 
     def test_preview_rejects_sql_injection_shape(self):
         preview_data = getattr(handlers, "preview_data", None)
@@ -228,6 +318,65 @@ class ActivationResultTests(unittest.TestCase):
         self.assertEqual(result.data["messages"][0]["text"], "Activation failed")
         self.assertIn("Activation failed", result.data["xml"])
         self.assertIn("/activation/results/result-1", request.call_args.args[0])
+
+
+class TransportCheckSourceTests(unittest.TestCase):
+    def test_transport_check_source_reads_request_and_disables_lock_check(self):
+        build = getattr(handlers, "transport_check_source", None)
+        self.assertTrue(callable(build), "handlers.transport_check_source is not implemented")
+        source = build("P21E_C_PIS")
+        self.assertIn("iv_trkorr = 'P21E_C_PIS'", source)
+        self.assertIn("iv_check_lockability = ' '", source)
+        self.assertIn("iv_collect_mode = 'X'", source)
+        self.assertIn("CALL FUNCTION 'TR_CHECK_REQUEST'", source)
+        self.assertNotIn("TR_RELEASE_REQUEST", source)
+        with self.assertRaises(ValueError):
+            build("P21E_C_PIS' OR '1'='1")
+
+
+class ActivationResultMetadataTests(unittest.TestCase):
+    def test_activation_preserves_result_location_without_other_headers(self):
+        response = FakeResponse("""<chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist">
+ <chkl:properties activationExecuted="true"/></chkl:messages>""")
+        response.headers = {
+            "Location": "/sap/bc/adt/activation/results/RESULT_1",
+            "Set-Cookie": "secret-cookie",
+        }
+        with patch.object(handlers, "get_object_uri", return_value="/sap/bc/adt/oo/classes/zexample"), \
+             patch.object(handlers, "make_adt_request", return_value=response):
+            result = handlers.activate_objects([{"type": "class", "name": "ZEXAMPLE"}])
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.meta["result_uri"], "/sap/bc/adt/activation/results/RESULT_1")
+        self.assertNotIn("Set-Cookie", result.meta)
+
+
+class ActivationGraphTests(unittest.TestCase):
+    def test_activation_graph_passes_object_and_log_identity(self):
+        read_graph = getattr(handlers, "activation_graph", None)
+        self.assertTrue(callable(read_graph), "handlers.activation_graph is not implemented")
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse("<graph/>")) as request:
+            result = read_graph("ZTABLE", "TABL/DT", "ACTTABLZTABLE")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["xml"], "<graph/>")
+
+    def test_activation_graph_parses_real_node_schema(self):
+        read_graph = getattr(handlers, "activation_graph")
+        payload = """<actgraph:activationgraph xmlns:actgraph="http://www.sap.com/adt/ddic/logs/activationgraph"
+ xmlns:adtcore="http://www.sap.com/adt/core" xmlns:tm="http://www.sap.com/cts/adt/tm">
+ <actgraph:logname>LOG_1</actgraph:logname><actgraph:nodes>
+  <actgraph:node actgraph:id="1" adtcore:uri="/sap/bc/adt/ddic/ddl/sources/zcds"
+   adtcore:name="ZCDS" tm:type="DDLS"><actgraph:properties>
+   <actgraph:property actgraph:name="rc" actgraph:value="0"/>
+  </actgraph:properties></actgraph:node>
+ </actgraph:nodes><actgraph:connections/></actgraph:activationgraph>"""
+        with patch.object(handlers, "make_adt_request", return_value=FakeResponse(payload)) as request:
+            result = read_graph("ZCDS", "DDLS/DF", "ACTLOG")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["logname"], "LOG_1")
+        self.assertEqual(result.data["nodes"][0]["name"], "ZCDS")
+        self.assertEqual(result.data["nodes"][0]["properties"], {"rc": "0"})
+        self.assertEqual(request.call_args.kwargs["params"], {
+            "objectName": "ZCDS", "objectType": "DDLS/DF", "logName": "ACTLOG"})
 
 
 class TextElementTests(unittest.TestCase):

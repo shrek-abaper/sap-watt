@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 from . import client, handlers
 from .parsers.common import localname, parse_xml
@@ -77,6 +78,44 @@ def abap_traces():
         data["evidence_gaps"] = []
         return _result(data, "abap-traces", "requests", response.text,
                        meta={"row_count": len(data["entries"])})
+    except Exception as exc:
+        return handlers._err(exc)
+
+
+def abap_trace_requests(user=None):
+    try:
+        params = {"user": user.upper()} if user else None
+        response = _get("runtime/traces/abaptraces/requests",
+                        accept="application/atom+xml;type=feed", params=params)
+        from .parsers import scalar
+        data = scalar.parse(response.content)
+        data["user"] = user.upper() if user else None
+        return _result(data, "abap-trace-requests", user or "current", response.text,
+                       meta={"row_count": len(data["entries"])})
+    except Exception as exc:
+        return handlers._err(exc)
+
+
+def trace_detail(trace_id, part="hitlist", *, with_system_events=False,
+                 max_chars=100000):
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_.:,-]{1,128}", trace_id):
+            raise ValueError("trace_id must be an opaque ABAP trace identifier")
+        if part not in ("hitlist", "statements"):
+            raise ValueError("part must be hitlist or statements")
+        if not 1 <= max_chars <= 500000:
+            raise ValueError("max_chars must be between 1 and 500000")
+        accept = ("application/vnd.sap.adt.runtime.traces.abaptraces.aggcalltree+xml, "
+                  "application/xml") if part == "statements" else "application/xml, application/*"
+        params = {"withSystemEvents": "true"} if with_system_events and part == "hitlist" else None
+        response = _get(f"runtime/traces/abaptraces/{quote(trace_id, safe='')}/{part}",
+                        accept=accept, params=params, timeout=120)
+        truncated = len(response.text) > max_chars
+        data = {"trace_id": trace_id, "part": part,
+                "xml": response.text[:max_chars], "truncated": truncated,
+                "evidence_gaps": ["trace XML truncated at max_chars"] if truncated else []}
+        return _result(data, "abap-trace", trace_id, response.text,
+                       meta={"partial": truncated})
     except Exception as exc:
         return handlers._err(exc)
 

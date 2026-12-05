@@ -109,6 +109,7 @@ class AtcCommandTests(unittest.TestCase):
         d = json.loads(r.output)
         self.assertEqual(d["kind"], "findings")
         self.assertEqual(d["meta"]["total"], 2)
+        self.assertEqual(d["meta"]["worklist_id"], "F79WORKLISTGUID0000000000000000000")
         # worklist -> run -> one worklist GET
         methods = [c[0] for c in self.calls]
         self.assertEqual(methods, ["POST", "POST", "GET"])

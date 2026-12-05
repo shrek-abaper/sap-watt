@@ -362,7 +362,7 @@ def _execution_options(command):
 
 
 def _run_execution(mode, name=None, source_file=None, *, timeout, max_chars,
-                   dry_run, expect_plan_sha256, yes):
+                   dry_run, expect_plan_sha256, yes, source_text=None):
     config = _load_config()
     _require_config(config)
     _require_execute(config)
@@ -375,6 +375,8 @@ def _run_execution(mode, name=None, source_file=None, *, timeout, max_chars,
         _gate(errors.CONFIRM_REQUIRED, "Execution requires fresh confirmation or a hash-bound --yes.")
 
     def read_snippet():
+        if source_text is not None:
+            return source_write.canonical_source(source_text)
         try:
             with click.open_file(source_file, "rb") as stream:
                 return source_write.canonical_source(source_write.decode_local(stream.read()))
@@ -415,7 +417,7 @@ def _run_execution(mode, name=None, source_file=None, *, timeout, max_chars,
                 for line in preview[:7]:
                     click.echo(line, err=True)
             _confirm_change(preview, yes=yes)
-            if mode == "abap" and source_file != "-":
+            if mode == "abap" and source_file != "-" and source_text is None:
                 current = read_snippet()
                 if source_write.sha256_text(current) != plan["source_sha256"]:
                     _gate(errors.CONTENT_CHANGED, "Snippet changed after confirmation; not executed.")
@@ -1348,6 +1350,37 @@ def atc_results_cmd(created_by, age_max, display_id):
                                    display_id=display_id))
 
 
+@atc_group.command("worklist")
+@click.argument("worklist_id")
+@click.option("--include-exempted", is_flag=True)
+def atc_worklist_cmd(worklist_id, include_exempted):
+    """Read one current/historical ATC worklist by its run/worklist ID."""
+    from sap_adt.adt import governance
+    _output(governance.atc_worklist(worklist_id, include_exempted=include_exempted))
+
+
+@atc_group.command("exemptions")
+@click.option("--requested-by", default=None)
+@click.option("--assessed-by", default=None)
+@click.option("--state", default=None)
+@click.option("--aggregates-only", is_flag=True)
+def atc_exemptions_cmd(requested_by, assessed_by, state, aggregates_only):
+    """Read the exemption view; never apply, approve or change exemptions."""
+    from sap_adt.adt import governance
+    _output(governance.atc_exemptions(
+        requested_by=requested_by, assessed_by=assessed_by, state=state,
+        aggregates_only=aggregates_only))
+
+
+@atc_group.command("failure-log")
+@click.argument("worklist_id")
+@click.option("--display-id", required=True)
+def atc_failure_log_cmd(worklist_id, display_id):
+    """Read the ATC check-failure log shell/details for a result display ID."""
+    from sap_adt.adt import governance
+    _output(governance.atc_failure_log(worklist_id, display_id))
+
+
 @atc_group.command("object")
 @click.argument("kind", type=click.Choice(["variant", "check", "category", "exemption"]))
 @click.argument("name")
@@ -1502,6 +1535,18 @@ def activation_result_cmd(result_id):
         sys.exit(1)
 
 
+@cli.command("repository-types", help_group=_FIND_HELP,
+             short_help="Read the ADT repository object-type catalog.")
+@click.option("--type", "object_type", default=None, help="Exact ADT type filter, e.g. CLAS/OC.")
+@click.option("--max-results", type=click.IntRange(1, 5000), default=500, show_default=True)
+def repository_types_cmd(object_type, max_results):
+    """List type labels, URI templates, lengths and capabilities from ADT."""
+    result = handlers.repository_types(object_type, max_results)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
 @cli.command("inspect-element", help_group=_SOURCE_HELP,
              short_help="Resolve repository element properties and nested metadata.")
 @click.argument("path")
@@ -1509,6 +1554,21 @@ def activation_result_cmd(result_id):
 def inspect_element_cmd(path, object_type):
     """Read elementInfo for a bare object name and repository type."""
     _output(handlers.inspect_element(path, object_type))
+
+
+@cli.command("type-hierarchy", help_group=_SOURCE_HELP,
+             short_help="Calculate subtypes/supertypes at one source position without saving.")
+@click.option("--uri", "source_uri", required=True, help="Relative ADT source URI without #start fragment.")
+@click.option("--file", "source_file", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--line", type=click.IntRange(1), default=1, show_default=True)
+@click.option("--column", type=click.IntRange(0), default=0, show_default=True)
+@click.option("--super-types", is_flag=True)
+def type_hierarchy_cmd(source_uri, source_file, line, column, super_types):
+    """POST a local source buffer for one hierarchy calculation; no SAP write."""
+    with click.open_file(source_file, "r", encoding="utf-8") as handle:
+        source = handle.read()
+    _output(handlers.type_hierarchy(source_uri, source, line=line, column=column,
+                                    super_types=super_types))
 
 
 @cli.command("cds-dependencies", help_group=_SOURCE_HELP,
@@ -1560,6 +1620,44 @@ def runtime_abap_traces_cmd():
     _output(runtime_evidence.abap_traces())
 
 
+@runtime_group.command("workprocesses")
+@click.option("--max-elems", type=click.IntRange(1, 100), default=20, show_default=True)
+@_execution_options
+def runtime_workprocesses_cmd(max_elems, **options):
+    """Read current work processes through TH_WPINFO; requires execute approval."""
+    from sap_adt.adt import function_call
+    inputs = {"importing": {"MAX_ELEMS": max_elems}, "tables": {"WPLIST": []}}
+    def build():
+        sig = function_call.signature("TH_WPINFO", "THFB")
+        binding = {"mode": "typed-function-wrapper", "signature": sig,
+                   "inputs": inputs, "source_sha256": sig["source_sha256"], "uri": sig["uri"]}
+        return binding, lambda token: function_call.build(sig, inputs, token)
+    _run_generated(build, input_file=None, **options)
+
+
+@runtime_group.command("trace-requests")
+@click.option("--user", default=None)
+def runtime_trace_requests_cmd(user):
+    """List ABAP trace request entries, optionally filtered by user."""
+    from sap_adt.adt import runtime_evidence
+    _output(runtime_evidence.abap_trace_requests(user))
+
+
+@runtime_group.command("trace")
+@click.argument("trace_id")
+@click.argument("part", type=click.Choice(["hitlist", "statements"]))
+@click.option("--with-system-events", is_flag=True)
+@click.option("--max-chars", type=click.IntRange(1, 500000), default=100000, show_default=True)
+def runtime_trace_cmd(trace_id, part, with_system_events, max_chars):
+    """Read one existing ABAP trace hitlist or statement/call-tree document."""
+    from sap_adt.adt import runtime_evidence
+    result = runtime_evidence.trace_detail(
+        trace_id, part, with_system_events=with_system_events, max_chars=max_chars)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
 @runtime_group.command("st05")
 @click.argument("aspect", type=click.Choice(["directory", "state"]))
 def runtime_st05_cmd(aspect):
@@ -1577,6 +1675,15 @@ def runtime_cross_cmd(aspect):
     _output(result)
     if (result.meta or {}).get("partial"):
         sys.exit(1)
+
+
+@activation_group.command("graph")
+@click.option("--object-name", required=True)
+@click.option("--object-type", required=True, help="ADT object type, e.g. TABL/DT or TTYP/DA.")
+@click.option("--log-name", required=True, help="Activation log name from the object's activationlog link.")
+def activation_graph_cmd(object_name, object_type, log_name):
+    """Read an activation graph for an existing DDIC activation log."""
+    _output(handlers.activation_graph(object_name, object_type, log_name))
 
 
 @cli.command("get-text-elements", help_group=_SOURCE_HELP,
@@ -1999,13 +2106,16 @@ def compare_object_cmd(object_type, name, from_profile, to_profile, part, group)
              short_help="Read a class's ABAP source.")
 @click.argument("class_name")
 @click.option("--part", type=click.Choice(PARTS), default="main", show_default=True)
-def get_class(class_name, part):
+@click.option("--abap-doc", is_flag=True, help="Include short-text ABAP Doc in main source (withAbapDocFromShortTexts).")
+def get_class(class_name, part, abap_doc):
     """Retrieve ABAP class source code.
 
     CLASS_NAME is the class name, e.g. ZCL_MY_CLASS or CL_SALV_TABLE.
     """
+    if abap_doc and part != "main":
+        raise click.UsageError("--abap-doc is only supported with --part main")
     if part == "main":
-        _output(handlers.get_class(class_name))
+        _output(handlers.get_class(class_name, include_abap_doc=abap_doc))
     else:
         uri = handlers.get_object_uri("class", class_name)
         result = development.part_baseline(uri, part)
@@ -2353,7 +2463,7 @@ def _reviewed_mutation(builder, *, dry_run, expect_plan_sha256, yes):
 @cli.command("get-definition", help_group=_SOURCE_HELP,
              short_help="Read Domain/Data Element/SRVB XML metadata.")
 @click.argument("object_type", type=click.Choice([
-    "domain", "data-element", "srvb", "table-type", "ddlx", "drul", "dtdc",
+    "domain", "data-element", "srvb", "table-type", "ddlx", "drul", "dtdc", "dteb",
     "db-procedure-proxy", "ktd"]))
 @click.argument("object_name")
 def get_definition_cmd(object_type, object_name):
@@ -2777,9 +2887,23 @@ def config_data_compare(from_profile, to_profile, **options):
 @click.argument("kind", type=click.Choice(["cds", "ddic"]))
 @click.argument("object_name")
 @click.option("--top", type=click.IntRange(1, 100), default=20, show_default=True)
-def preview_data_cmd(kind, object_name, top):
-    """Read rows from one validated identifier; no arbitrary query or parameters."""
-    _output(handlers.preview_data(kind, object_name, top=top))
+@click.option("--parameter", "parameters", multiple=True, metavar="NAME=VALUE",
+              help="CDS parameter literal; repeat for multiple parameters.")
+@click.option("--metadata-only", is_flag=True, help="Read columns/parameters without fetching rows.")
+def preview_data_cmd(kind, object_name, top, parameters, metadata_only):
+    """Read rows or metadata for one validated CDS/DDIC object; no arbitrary SQL clauses."""
+    if metadata_only:
+        if parameters:
+            raise click.UsageError("--parameter cannot be combined with --metadata-only")
+        _output(handlers.preview_metadata(kind, object_name))
+        return
+    values = {}
+    for assignment in parameters:
+        if "=" not in assignment:
+            raise click.BadParameter("must use NAME=VALUE", param_hint="--parameter")
+        name, value = assignment.split("=", 1)
+        values[name] = value
+    _output(handlers.preview_data(kind, object_name, top=top, parameters=values))
 
 
 @cli.command("run-sql", help_group=_DATA_HELP, help_order=10,
@@ -3089,6 +3213,22 @@ def git_export(repo, **options):
            short_help="Collect or compare requests (read-only).")
 def transport_group():
     """Transport request utilities (online collection is read-only)."""
+
+
+@transport_group.command("check")
+@click.argument("trkorr")
+@_execution_options
+def transport_check_cmd(trkorr, **options):
+    """Run TR_READ_REQUEST + TR_CHECK_REQUEST without releasing or locking.
+
+    This executes a read-only ABAP check through the reviewed temporary-Class
+    lifecycle, so it requires allow_execute rather than transport mutation permission.
+    """
+    try:
+        source = handlers.transport_check_source(trkorr)
+    except ValueError as exc:
+        _emit_error(errors.classify(exc))
+    _run_execution("abap", source_text=source, **options)
 
 
 @transport_group.command("diff")

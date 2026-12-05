@@ -27,6 +27,8 @@ DEFINITION_SPECS = {
     "db-procedure-proxy": ("ddic/dbprocedureproxies", "SQSC/DU",
                            "http://www.sap.com/adt/ddic/sqlscripts", "dbProcedureProxy",
                            "application/vnd.sap.adt.ddic.sqlscripts+xml"),
+    "dteb": ("ddic/dteb/sources", "DTEB/DF", None, None,
+             "application/vnd.sap.adt.ddic.dteb.v1+xml"),
     "ktd": ("documentation/ktd/documents", "SKTD/TYP",
             "http://www.sap.com/wbobj/texts/sktd", "docu",
             "application/vnd.sap.adt.sktdv2+xml"),
@@ -110,6 +112,11 @@ def _unpublished(root):
 
 def _identity(root, kind, name):
     spec = DEFINITION_SPECS.get(kind) or development.SPECS[kind]
+    if spec[2] is None and spec[3] is None:
+        if ((attr(root, "name") or "").upper() != name.upper()
+                or (attr(root, "type") or spec[1]) != spec[1]):
+            raise ValueError("XML definition identity/type does not match the selected object")
+        return
     ns = spec[2] if spec[2].startswith("http:") else "http://www.sap.com/adt/" + spec[2]
     if (root.tag != f"{{{ns}}}{spec[3]}" or attr(root, "name") != name.upper()
             or attr(root, "type") != spec[1]):

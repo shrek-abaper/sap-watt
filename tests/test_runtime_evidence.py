@@ -66,5 +66,38 @@ class RuntimeEvidenceTests(unittest.TestCase):
         self.assertEqual(result.data["items"][0]["description"], "RFC Request")
 
 
+    def test_trace_detail_uses_hitlist_route_and_bounds_xml(self):
+        self.assertIsNotNone(runtime_evidence, "runtime_evidence module is missing")
+        read_detail = getattr(runtime_evidence, "trace_detail", None)
+        self.assertTrue(callable(read_detail), "runtime_evidence.trace_detail is not implemented")
+        with patch.object(runtime_evidence.client, "make_adt_request",
+                          return_value=Response("<hitlist/>")) as request:
+            result = read_detail("TRACE_1", "hitlist", max_chars=1000)
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["trace_id"], "TRACE_1")
+        self.assertEqual(result.data["part"], "hitlist")
+        self.assertIn("/abaptraces/TRACE_1/hitlist", request.call_args.args[0])
+
+    def test_trace_detail_accepts_server_file_identifier_with_comma(self):
+        self.assertIsNotNone(runtime_evidence, "runtime_evidence module is missing")
+        with patch.object(runtime_evidence.client, "make_adt_request",
+                          return_value=Response("<hitlist/>")) as request:
+            result = runtime_evidence.trace_detail("HOST_SAT_10,AT100000", "hitlist")
+        self.assertFalse(result.is_error, result.text)
+        self.assertIn("/abaptraces/HOST_SAT_10%2CAT100000/hitlist", request.call_args.args[0])
+
+    def test_abap_trace_requests_use_atom_feed_and_user_filter(self):
+        self.assertIsNotNone(runtime_evidence, "runtime_evidence module is missing")
+        read_requests = getattr(runtime_evidence, "abap_trace_requests", None)
+        self.assertTrue(callable(read_requests), "abap_trace_requests is not implemented")
+        xml = """<atom:feed xmlns:atom="http://www.w3.org/2005/Atom">
+ <atom:entry><atom:id>REQ1</atom:id><atom:title>Request</atom:title></atom:entry></atom:feed>"""
+        with patch.object(runtime_evidence.client, "make_adt_request", return_value=Response(xml)) as request:
+            result = read_requests("DEVELOPER")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["entries"][0]["id"], "REQ1")
+        self.assertEqual(request.call_args.kwargs["params"], {"user": "DEVELOPER"})
+
+
 if __name__ == "__main__":
     unittest.main()

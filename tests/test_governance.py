@@ -1,5 +1,6 @@
 """Contract tests for API release state and ATC catalog/result reads."""
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 try:
@@ -56,6 +57,51 @@ class GovernanceTests(unittest.TestCase):
         self.assertFalse(result.is_error, result.text)
         self.assertEqual(result.data["results"][0]["displayId"], "DISPLAY_1")
         self.assertEqual(result.data["results"][0]["checkVariant"], "STANDARD")
+
+
+    def test_atc_worklist_reuses_findings_parser_and_binds_id(self):
+        self.assertIsNotNone(governance, "governance module is missing")
+        read_worklist = getattr(governance, "atc_worklist", None)
+        self.assertTrue(callable(read_worklist), "governance.atc_worklist is not implemented")
+        fixture = (Path(__file__).resolve().parent /
+                   "fixtures/sap_adt_cli/atc.findings.xml").read_text(encoding="utf-8")
+        with patch.object(governance.client, "make_adt_request", return_value=Response(fixture)) as request:
+            result = read_worklist("WORKLIST_1")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.kind, "findings")
+        self.assertEqual(result.meta["worklist_id"], "WORKLIST_1")
+        self.assertIn("/atc/worklists/WORKLIST_1", request.call_args.args[0])
+        self.assertEqual(request.call_args.kwargs["extra_headers"]["Accept"],
+                         "application/atc.worklist.v1+xml")
+
+
+    def test_atc_failure_log_uses_required_relation_and_display_id(self):
+        self.assertIsNotNone(governance, "governance module is missing")
+        read_log = getattr(governance, "atc_failure_log", None)
+        self.assertTrue(callable(read_log), "governance.atc_failure_log is not implemented")
+        xml = """<log:log xmlns:log="http://www.sap.com/adt/logs/">
+ <log:type>ATC</log:type><log:name>failure</log:name></log:log>"""
+        with patch.object(governance.client, "make_adt_request", return_value=Response(xml)) as request:
+            result = read_log("WORK_1", "DISPLAY_1")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["log_type"], "ATC")
+        self.assertIn("/atc/checkfailures/WORK_1", request.call_args.args[0])
+        self.assertEqual(request.call_args.kwargs["params"], {"displayId": "DISPLAY_1"})
+        self.assertEqual(request.call_args.kwargs["extra_headers"]["X-sap-adt-relation"],
+                         "http://www.sap.com/adt/atc/relations/checkfailures")
+
+
+    def test_atc_exemption_view_passes_filters_and_relation(self):
+        self.assertIsNotNone(governance, "governance module is missing")
+        list_exemptions = getattr(governance, "atc_exemptions", None)
+        self.assertTrue(callable(list_exemptions), "governance.atc_exemptions is not implemented")
+        with patch.object(governance.client, "make_adt_request", return_value=Response("<exemptions/>")) as request:
+            result = list_exemptions(requested_by="*", aggregates_only=True)
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(result.data["xml"], "<exemptions/>")
+        self.assertEqual(request.call_args.kwargs["params"],
+                         {"aggregatesOnly": "true", "requestedBy": "*"})
+        self.assertIn("checkexemptionsview", request.call_args.args[0])
 
 
 if __name__ == "__main__":

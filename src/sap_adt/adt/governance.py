@@ -4,6 +4,7 @@ from __future__ import annotations
 from urllib.parse import quote, urlsplit
 
 from . import client, handlers
+from .parsers import findings
 from .parsers.common import localname, parse_xml
 
 
@@ -109,6 +110,81 @@ def atc_results(*, created_by="*", age_max=3650, display_id=None):
                                   object=handlers._obj("atc-results", display_id or created_by),
                                   raw=response.text,
                                   meta={"row_count": len(results)})
+    except Exception as exc:
+        return handlers._err(exc)
+
+
+def atc_worklist(worklist_id, *, include_exempted=False):
+    try:
+        if not worklist_id or len(worklist_id) > 128:
+            raise ValueError("worklist_id is required and must be at most 128 characters")
+        params = {"includeExemptedFindings": "true"} if include_exempted else None
+        response = _get("atc/worklists/" + quote(worklist_id, safe=""),
+                        accept="application/atc.worklist.v1+xml", params=params,
+                        timeout=120)
+        parsed = findings.parse_atc(response.content)
+        meta = parsed.pop("_meta")
+        meta["worklist_id"] = worklist_id
+        return handlers.AdtResult(kind="findings", data=parsed,
+                                  object=handlers._obj("atc-worklist", worklist_id),
+                                  raw=response.text, meta=meta)
+    except Exception as exc:
+        return handlers._err(exc)
+
+
+def atc_failure_log(worklist_id, display_id):
+    try:
+        for value in (worklist_id, display_id):
+            if not value or len(value) > 128:
+                raise ValueError("worklist_id and display_id are required")
+        response = _get(
+            "atc/checkfailures/" + quote(worklist_id, safe=""),
+            accept="application/vnd.sap.adt.logs+xml",
+            params={"displayId": display_id},
+            headers={"X-sap-adt-relation":
+                     "http://www.sap.com/adt/atc/relations/checkfailures"},
+            timeout=120)
+        data = {"worklist_id": worklist_id, "display_id": display_id,
+                "available": bool(response.text.strip()), "xml": response.text,
+                "log_type": None, "log_name": None}
+        if response.text.strip():
+            root = parse_xml(response.content)
+            for child in root:
+                if localname(child.tag) == "type":
+                    data["log_type"] = (child.text or "").strip()
+                elif localname(child.tag) == "name":
+                    data["log_name"] = (child.text or "").strip()
+        return handlers.AdtResult(kind="scalar", data=data,
+                                  object=handlers._obj("atc-failure-log", display_id),
+                                  raw=response.text)
+    except Exception as exc:
+        return handlers._err(exc)
+
+
+def atc_exemptions(*, requested_by=None, assessed_by=None, state=None,
+                   aggregates_only=False):
+    try:
+        params = {}
+        if aggregates_only:
+            params["aggregatesOnly"] = "true"
+        if requested_by:
+            params["requestedBy"] = requested_by
+        if assessed_by:
+            params["assessedBy"] = assessed_by
+        if state:
+            params["exemptionState"] = state
+        response = _get(
+            "atc/checkexemptionsview", accept="*/*", params=params or None,
+            headers={"X-sap-adt-relation":
+                     "http://www.sap.com/adt/atc/relations/checkexemptionsview"},
+            timeout=120)
+        data = {"filters": params, "xml": response.text,
+                "available": bool(response.text.strip()),
+                "evidence_gaps": [] if response.text.strip() else [
+                    "empty response does not establish exemption details"]}
+        return handlers.AdtResult(kind="scalar", data=data,
+                                  object=handlers._obj("atc-exemptions", "view"),
+                                  raw=response.text)
     except Exception as exc:
         return handlers._err(exc)
 

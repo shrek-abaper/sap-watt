@@ -118,9 +118,11 @@ def get_program(program_name: str) -> AdtResult:
         return _err(e)
 
 
-def get_class(class_name: str) -> AdtResult:
+def get_class(class_name: str, *, include_abap_doc: bool = False) -> AdtResult:
     try:
-        resp = make_adt_request(f"{_base()}/sap/bc/adt/oo/classes/{_enc(class_name)}/source/main")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/oo/classes/{_enc(class_name)}/source/main",
+            params={"withAbapDocFromShortTexts": "true"} if include_abap_doc else None)
         return _source_result(resp, "class", class_name)
     except Exception as e:
         return _err(e)
@@ -195,6 +197,39 @@ SYSTEM_RESOURCES = {
     "clients": "system/clients",
     "landscape": "system/landscape/servers",
 }
+
+
+def repository_types(object_type: Optional[str] = None, max_results: int = 500) -> AdtResult:
+    """Read the ADT object-type catalog returned by repository/typestructure."""
+    try:
+        if not 1 <= max_results <= 5000:
+            raise ValueError("max_results must be between 1 and 5000")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/repository/typestructure", method="POST", data=b"",
+            extra_headers={"Content-Type": "application/*", "Accept": "application/*"},
+            timeout=120, retry_csrf=False, allow_redirects=False)
+        root = ET.fromstring(resp.content)
+        descriptors = []
+        for node in root.iter():
+            if _tag_local(node) != "SEU_ADT_OBJECT_TYPE_DESCRIPTOR":
+                continue
+            descriptor = {_tag_local(child): (child.text or "").strip()
+                          for child in node if not len(child)}
+            descriptors.append(descriptor)
+        matched = [d for d in descriptors
+                   if not object_type or d.get("OBJECT_TYPE", "").upper() == object_type.upper()]
+        selected = matched[:max_results]
+        data = {"total": len(descriptors), "matched": len(matched),
+                "returned": len(selected), "types": selected,
+                "truncated": len(matched) > len(selected),
+                "evidence_gaps": ["catalog response truncated by max_results"]
+                if len(matched) > len(selected) else []}
+        return _structured("scalar", data, _obj("repository-types", object_type or "catalog"),
+                           raw=resp.text,
+                           meta={"row_count": len(selected),
+                                 "partial": len(matched) > len(selected)})
+    except Exception as e:
+        return _err(e)
 
 
 def system_info(aspect: str = "information") -> AdtResult:
@@ -412,6 +447,44 @@ def get_activation_result(result_id: str) -> AdtResult:
         data["evidence_gaps"] = gaps
         return _structured("scalar", data, _obj("activation-result", result_id),
                            raw=resp.text, meta={"partial": bool(gaps)})
+    except Exception as e:
+        return _err(e)
+
+
+def activation_graph(object_name: str, object_type: str, log_name: str) -> AdtResult:
+    """Read a DDIC activation graph for one explicitly identified activation log."""
+    try:
+        if not all((object_name, object_type, log_name)):
+            raise ValueError("object_name, object_type and log_name are required")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/ddic/logs/activationgraph",
+            params={"objectName": object_name.upper(), "objectType": object_type,
+                    "logName": log_name},
+            extra_headers={"Accept": "application/xml, application/*"}, timeout=120)
+        root = ET.fromstring(resp.content)
+        logname = next(((node.text or "").strip() for node in root.iter()
+                        if _tag_local(node) == "logname"), None)
+        nodes = []
+        for node in root.iter():
+            if _tag_local(node) != "node":
+                continue
+            attrs = _flat_attribs(node)
+            properties = {}
+            for prop in node.iter():
+                if _tag_local(prop) == "property":
+                    prop_attrs = _flat_attribs(prop)
+                    if prop_attrs.get("name"):
+                        properties[prop_attrs["name"]] = prop_attrs.get("value")
+            nodes.append({"id": attrs.get("id"), "uri": attrs.get("uri"),
+                          "name": attrs.get("name"), "type": attrs.get("type"),
+                          "properties": properties})
+        data = {"object_name": object_name.upper(), "object_type": object_type,
+                "log_name": log_name, "logname": logname, "nodes": nodes,
+                "connections": sum(1 for node in root.iter()
+                                    if _tag_local(node) == "connection"),
+                "xml": resp.text}
+        return _structured("scalar", data, _obj("activation-graph", object_name),
+                           raw=resp.text)
     except Exception as e:
         return _err(e)
 
@@ -712,6 +785,7 @@ def run_atc(object_type: str, object_name: str, group: Optional[str] = None,
             resp = fetch()
             parsed = parse_findings.parse_atc(resp.content)
             meta = parsed.pop("_meta")
+        meta["worklist_id"] = worklist_id
         return _structured("findings", parsed, _obj(object_type, object_name),
                            raw=resp.text, meta=meta)
     except ValueError as e:
@@ -1006,6 +1080,39 @@ def run_sql(sql: str, max_rows: int = 100) -> AdtResult:
         return _err(e)
 
 
+def type_hierarchy(source_uri: str, source: str, *, line: int, column: int,
+                   super_types: bool = False) -> AdtResult:
+    """Calculate subtypes/supertypes at one source position without saving."""
+    try:
+        parsed = urlsplit(source_uri)
+        if (parsed.scheme or parsed.netloc or parsed.query or parsed.fragment
+                or not parsed.path.startswith("/sap/bc/adt/")):
+            raise ValueError("source_uri must be a relative ADT source path without query/fragment")
+        if line < 1 or column < 0 or not source or len(source) > 2_000_000:
+            raise ValueError("line >= 1, column >= 0 and a non-empty bounded source are required")
+        direction = "superTypes" if super_types else "subTypes"
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/abapsource/typehierarchy", method="POST",
+            params={"uri": f"{parsed.path}#start={line},{column}", "type": direction},
+            data=source.encode("utf-8"),
+            extra_headers={"Content-Type": "text/plain; charset=utf-8",
+                           "Accept": "application/*"},
+            timeout=120, retry_csrf=False, allow_redirects=False)
+        entries = []
+        if resp.text.strip():
+            root = ET.fromstring(resp.content)
+            entries = [_flat_attribs(node) for node in root.iter()
+                       if _tag_local(node) == "entry"]
+        data = {"uri": parsed.path, "line": line, "column": column,
+                "direction": direction, "entries": entries, "xml": resp.text,
+                "empty_response": not resp.text.strip(),
+                "limitations": ["hierarchy evidence is limited to the selected source position"]}
+        return _structured("scalar", data, _obj("type-hierarchy", parsed.path), raw=resp.text,
+                           meta={"row_count": len(entries)})
+    except Exception as e:
+        return _err(e)
+
+
 def format_source(source: str, *, with_diff: bool = False) -> AdtResult:
     """Ask SAP to format a source buffer; no object lock, save or activation."""
     try:
@@ -1052,7 +1159,51 @@ def formatter_settings() -> AdtResult:
         return _err(e)
 
 
-def preview_data(kind: str, object_name: str, *, top: int = 20) -> AdtResult:
+def preview_metadata(kind: str, object_name: str) -> AdtResult:
+    """Read CDS/DDIC preview column and parameter metadata without fetching rows."""
+    try:
+        if kind not in ("cds", "ddic"):
+            raise ValueError("preview kind must be cds or ddic")
+        name = object_name.upper()
+        if not re.fullmatch(r"(?:/[A-Z0-9_]+/)?[A-Z][A-Z0-9_]*", name):
+            raise ValueError("object name must be a plain ABAP/CDS identifier")
+        resp = make_adt_request(
+            f"{_base()}/sap/bc/adt/datapreview/{kind}/{_enc(name)}/metadata",
+            extra_headers={"Accept": "application/vnd.sap.adt.datapreview.table.v1+xml"},
+            timeout=60)
+        root = ET.fromstring(resp.content)
+        columns = []
+        parameters = []
+        for node in root.iter():
+            if _tag_local(node) == "columns":
+                metadata = next((child for child in node if _tag_local(child) == "metadata"), None)
+                if metadata is not None:
+                    columns.append(_flat_attribs(metadata))
+            elif _tag_local(node) == "parameters":
+                values = {_tag_local(child): (child.text or "").strip()
+                          for child in node if not len(child)}
+                if values:
+                    parameters.append({
+                        "name": values.get("paramName"),
+                        "camel_case_name": values.get("paramCamelCaseName"),
+                        "type": values.get("paramType"),
+                        "value": values.get("paramValue"),
+                        "native_type": values.get("paramNativeType"),
+                        "length": values.get("paramLength"),
+                    })
+        simple = {_tag_local(child): (child.text or "").strip()
+                  for child in root if not len(child)}
+        data = {"name": simple.get("name"), "cds_entity_name": simple.get("cdsEntityName"),
+                "total_rows": simple.get("totalRows"), "columns": columns,
+                "parameters": parameters, "xml": resp.text}
+        return _structured("scalar", data, _obj(kind + "-preview-metadata", name),
+                           raw=resp.text, meta={"row_count": len(columns)})
+    except Exception as e:
+        return _err(e)
+
+
+def preview_data(kind: str, object_name: str, *, top: int = 20,
+                 parameters: Optional[dict] = None) -> AdtResult:
     """Preview one validated CDS/DDIC object through bounded SELECT-only SQL."""
     try:
         if kind not in ("cds", "ddic"):
@@ -1062,11 +1213,26 @@ def preview_data(kind: str, object_name: str, *, top: int = 20) -> AdtResult:
         name = object_name.upper()
         if not re.fullmatch(r"(?:/[A-Z0-9_]+/)?[A-Z][A-Z0-9_]*", name):
             raise ValueError("object name must be a plain ABAP/CDS identifier")
-        result = run_sql(f"SELECT * FROM {name}", max_rows=top)
+        parameters = parameters or {}
+        if parameters and kind != "cds":
+            raise ValueError("parameters are supported only for CDS previews")
+        assignments = []
+        for param, value in parameters.items():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", param):
+                raise ValueError("CDS parameter name must be a plain SQL identifier")
+            value = str(value)
+            if len(value) > 256 or any(ord(ch) < 32 for ch in value):
+                raise ValueError("CDS parameter values must be bounded single-line literals")
+            literal = value.replace("'", "''")
+            assignments.append(f"{param.upper()} = '{literal}'")
+        sql = f"SELECT * FROM {name}"
+        if assignments:
+            sql += "( " + ", ".join(assignments) + " )"
+        result = run_sql(sql, max_rows=top)
         if not result.is_error:
             result.object = _obj(kind, name)
             result.meta = {**(result.meta or {}), "preview_kind": kind,
-                           "parameters_supported": False}
+                           "parameter_names": sorted(parameters)}
         return result
     except Exception as e:
         return _err(e)
@@ -1821,6 +1987,10 @@ def activate_objects(objects: list[dict]) -> AdtResult:
             retry_csrf=False, allow_redirects=False,
         )
         parsed = parse_activation_response(resp.text)
+        headers = getattr(resp, "headers", {})
+        result_uri = headers.get("Location") or headers.get("Content-Location")
+        if result_uri:
+            parsed["result_uri"] = result_uri
         failed = activation_errors(parsed)
         # Listed inactive objects alone are kept in meta, not judged here:
         # callers verify the active version (2xx is "accepted" only).
@@ -1899,7 +2069,7 @@ def create_transport(
 
 def _valid_trkorr(trkorr: str) -> bool:
     t = (trkorr or "").upper()
-    return len(t) == 10 and t[0].isalpha() and t[1:].isalnum()
+    return bool(re.fullmatch(r"[A-Z][A-Z0-9_]{9}", t))
 
 
 _TRANSPORT_MEDIA_TYPE = "application/vnd.sap.adt.transportorganizer.v1+xml"
@@ -2302,6 +2472,52 @@ def delete_transport(trkorr: str, *, dry_run: bool = False) -> AdtResult:
         hint="Deletion was not verified. Inspect the request and SAP CTS "
              "messages in SE09/SE10; do not retry blindly.",
     )
+
+
+def transport_check_source(trkorr: str) -> str:
+    """Build a read-only TR_READ_REQUEST + TR_CHECK_REQUEST execution snippet."""
+    if not _valid_trkorr(trkorr):
+        raise ValueError("invalid transport number")
+    trkorr = trkorr.upper()
+    return f"""DATA ls_request TYPE trwbo_request.
+DATA lt_messages TYPE ctsgerrmsgs.
+CALL FUNCTION 'TR_READ_REQUEST'
+  EXPORTING
+    iv_read_e070 = 'X'
+    iv_read_e07t = 'X'
+    iv_read_e070c = 'X'
+    iv_read_e070m = 'X'
+    iv_read_objs_keys = 'X'
+    iv_read_attributes = 'X'
+    iv_trkorr = '{trkorr}'
+  CHANGING
+    cs_request = ls_request
+  EXCEPTIONS
+    error_occured = 1
+    no_authorization = 2
+    others = 3.
+IF sy-subrc <> 0.
+  out->write( |TR_READ_RC={{ sy-subrc }}| ).
+  RETURN.
+ENDIF.
+CALL FUNCTION 'TR_CHECK_REQUEST'
+  EXPORTING
+    is_request = ls_request
+    iv_check_lockability = ' '
+    iv_collect_mode = 'X'
+  IMPORTING
+    et_messages = lt_messages
+  EXCEPTIONS
+    header_error = 1
+    attribute_error = 2
+    obj_or_key_error = 3
+    others = 4.
+DATA(lv_check_rc) = sy-subrc.
+out->write( |TR_CHECK_RC={{ lv_check_rc }} MESSAGES={{ lines( lt_messages ) }}| ).
+LOOP AT lt_messages INTO DATA(ls_message).
+  out->write( |{{ ls_message-msgty }} {{ ls_message-msgid }} {{ ls_message-msgno }} {{ ls_message-msgv1 }} {{ ls_message-msgv2 }}| ).
+ENDLOOP.
+"""
 
 
 def transport_preflight(trkorr: str) -> tuple[AdtResult, dict | None]:

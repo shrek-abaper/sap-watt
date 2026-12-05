@@ -91,6 +91,13 @@ ENDFUNCTION."""
         with self.assertRaisesRegex(ValueError, "conflicts"):
             self.f.build(sig, {}, "TOKEN")
 
+    def test_like_ddic_field_is_declared_with_type_in_class_wrapper(self):
+        sig = self.f.parse_signature(
+            "FUNCTION z_test IMPORTING VALUE(iv_cpu) LIKE tskh_dummy-with_cpu.", "Z_TEST")
+        code = self.f.build(sig, {"importing": {"IV_CPU": 0}}, "TOKEN")
+        self.assertIn("DATA lv_p0 TYPE TSKH_DUMMY-WITH_CPU.", code)
+        self.assertNotIn("DATA lv_p0 LIKE TSKH_DUMMY-WITH_CPU.", code)
+
     def test_modern_tables_type_declares_an_internal_table_not_a_structure(self):
         sig = self.f.parse_signature(
             "FUNCTION z_test TABLES tt_return TYPE bapiret2.", "Z_TEST")

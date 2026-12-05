@@ -142,8 +142,14 @@ def build(sig, inputs, marker):
         if direction == "IMPORTING" and key not in supplied:
             continue
         variable = f"lv_p{index}"
-        typing = (f"TYPE STANDARD TABLE OF {p['type']} WITH DEFAULT KEY"
-                  if direction == "TABLES" else f"{p['typing']} {p['type']}")
+        if direction == "TABLES":
+            typing = f"TYPE STANDARD TABLE OF {p['type']} WITH DEFAULT KEY"
+        else:
+            # Class method declarations reject LIKE for DDIC structure fields;
+            # TYPE accepts the same TYPES/DDIC component reference here.
+            declaration_kind = ("TYPE" if p["typing"] == "LIKE" and "-" in p["type"]
+                                else p["typing"])
+            typing = f"{declaration_kind} {p['type']}"
         declarations.append(f"DATA {variable} {typing}.")
         if key in supplied:
             encoded = json.dumps({key: supplied[key][1]}, ensure_ascii=True,

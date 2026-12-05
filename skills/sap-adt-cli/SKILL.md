@@ -321,15 +321,21 @@ before using them and do not retry them through an older compatible CLI.
 | `system info [information\|components\|clients\|landscape]` | read one Atom system feed; no user enumeration | scalar |
 | `activation inactive` | list objects with inactive versions | objects |
 | `activation result` | `<RESULT_ID>`; read one opaque activation result and messages; no replay | scalar |
+| `repository-types [--type ADT_TYPE] [--max-results N]` | read object-type labels, lengths and URI templates from the ADT type catalog | scalar |
 | `inspect-element <PATH> --type T` | read repository element properties and nested metadata | scalar |
+| `type-hierarchy --uri SOURCE_URI --file F [--line N] [--column N] [--super-types]` | calculate hierarchy at one source position from a local buffer; empty response is not proof of no relatives | scalar |
 | `cds-dependencies <NAME> [--metrics] [--related]` | read CDS SQL dependencies/metrics or related extension folders; dynamic references are not proven absent | scalar |
 | `object-relations network\|components <URI> --type T --name N [--context ENV\|WUL]` | run the read-only Relation Explorer calculation | scalar |
 | `format-source --file F [--diff]` | SAP-formatted local buffer or unified diff; no lock/save/activation | source\|diff |
 | `formatter-settings` | read Pretty Printer indentation/style settings | scalar |
+| `activation graph` | `--object-name N --object-type T --log-name L`; read a DDIC activation graph from an existing activation log; missing logs are evidence gaps | scalar |
 | `get-text-elements` | `program\|class\|function-group <NAME> [--max-chars N]`; read advertised text symbols/selections and other declared parts | scalar |
-| `preview-data cds\|ddic <NAME> [--top N]` | bounded SELECT rows for one validated identifier; no arbitrary parameters | rows |
+| `preview-data cds\|ddic <NAME> [--top N] [--parameter NAME=VALUE ...] [--metadata-only]` | bounded SELECT rows or column/parameter metadata; CDS parameters become escaped SQL literals; no arbitrary query/clauses | rows\|scalar |
 | `runtime sqlm` | `<SOURCE> [--object-type PROG] [--max-markers N]`; SQL Monitor aggregate markers for one source | scalar |
+| `runtime workprocesses [--max-elems N]` | read current work processes through typed `TH_WPINFO`; requires `allow_execute` and reviewed execution approval | execution |
 | `runtime abap-traces` | list ABAP trace request entries | scalar |
+| `runtime trace-requests [--user U]` | list ABAP trace requests; no trace creation | scalar |
+| `runtime trace` | `<TRACE_ID> hitlist\|statements [--with-system-events] [--max-chars N]`; read existing trace detail; no trace start/stop | scalar |
 | `runtime st05` | `directory\|state`; ST05 analysis link or instance trace states; no trace control | scalar |
 | `runtime cross` | `traces\|activations\|components\|request-types`; Cross Trace lists/catalogs; no trace control | scalar |
 | `unit cds-dependencies` | `<NAME> [--level N] [--with-associations] [--context-package P]`; CDS dependency/model evidence for DB test doubles | scalar |
@@ -338,6 +344,9 @@ before using them and do not retry them through an older compatible CLI.
 | `api-release states` | list advertised release states | scalar |
 | `atc variants [--pattern P] [--max-items N]` | list ATC check variants | scalar |
 | `atc results [--created-by U] [--age-max D] [--display-id ID]` | list/read historical ATC result summaries | scalar |
+| `atc worklist` | `<WORKLIST_ID> [--include-exempted]`; read one ATC worklist; `run-atc` now returns `meta.worklist_id` | findings |
+| `atc exemptions [--requested-by U] [--assessed-by U] [--state S] [--aggregates-only]` | read exemption view only; a backend error is not an empty exemption list; never apply/approve | scalar |
+| `atc failure-log` | `<WORKLIST_ID> --display-id ID`; read ATC failure log evidence; empty shell is not proof of no failures | scalar |
 | `atc object` | `variant\|check\|category\|exemption <NAME>`; read one named CHKV/CHKO/CHKC/CHKE XML object | scalar |
 | `atc variant-template` | `<NAME>`; enumerate checks/categories through a variant form template | scalar |
 | `run-class <NAME>` | explicitly approved IF_OO_ADT_CLASSRUN execution; --dry-run, hash-bound --yes, --timeout, --max-chars; no XML | execution |
@@ -351,7 +360,7 @@ before using them and do not retry them through an older compatible CLI.
 | `get-source <URI> [--start-line N] [--end-line N]` | read a returned repository source/test include URI on the current profile; optional one-based line window | source |
 | `check-source <TYPE> <N> --file F [--part P] [--group G]` | check an unsaved candidate buffer; failed/unavailable is nonzero and preserves evidence; no mutation | findings |
 | `create-object <TYPE> <N> --package P --description D [--group G] [--transport T] [--software-component C] [--transport-layer L] [--service-definition S] [--binding-protocol V2\|V4] [--binding-category 0\|1] [--dry-run] [--yes --expect-plan-sha256 H]` | explicit supported type; create once, revalidate absence/dependencies and read back metadata; no implicit source/activation/publication | scalar |
-| `get-definition <domain\|data-element\|srvb\|table-type\|ddlx\|drul\|dtdc\|db-procedure-proxy\|ktd> <N>` | XML definition in scalar envelope; only domain/data-element writes are supported | scalar |
+| `get-definition <domain\|data-element\|srvb\|table-type\|ddlx\|drul\|dtdc\|dteb\|db-procedure-proxy\|ktd> <N>` | XML definition in scalar envelope; only domain/data-element writes are supported | scalar |
 | `write-definition <domain\|data-element> <N> --file F [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | reviewed XML PUT under lock/readback/unlock; no implicit activation or existing DDIC storage conversion | scalar |
 | `delete-object <TYPE> <N> [--group G] [--transport T] [--dry-run] [--yes --expect-plan-sha256 H]` | one customer object with independent absence readback; table/container/published-or-unknown SRVB deletion refused | scalar |
 | `apply-change-set --file F [--dry-run] [--yes --expect-plan-sha256 H]` | bounded dependency DAG, verified writes, combined activation/readback, final Unit/ATC gates; separate create/source phases, no rollback | scalar |
@@ -379,10 +388,11 @@ before using them and do not retry them through an older compatible CLI.
 | `get-transport <TRKORR>` | request/task metadata and deduplicated objects; read-only | records |
 | `diagnose --output-file NEW.zip` | exactly one --dump-id ID or --message TEXT; optional --feed-uri/--query, --max-entries/--max-dumps/--max-chars; bounded dump/feed/termination-source evidence, literal candidate correlation only, gaps exit 1 | scalar |
 | `get-object <TYPE> <N> [--max-nodes N]` | message-class, lock-object, enhancement-spot, badi (named BAdI spot and declared definitions), badi-implementation, enhancement-implementation, source-enhancement; enhancement-point lists lexical declarations in the named owner program | scalar |
+| `transport check` | `<TRKORR>`; execute TR_READ_REQUEST + TR_CHECK_REQUEST with lockability disabled; requires `allow_execute` and hash-bound execution approval, never releases | execution |
 | `transport diff` | request object diffs; missing baselines/unsupported objects/limits exit 1 with evidence gaps | diff |
 | `transport analyze` | TRKORR, --max-objects 1..100, --depth 1..5, --max-nodes 1..500; request/tasks, bounded static reverse references, versioned explainable technical risk indicators, no release approval | scalar |
 | `transport compare` | TRKORR --from-profile A --to-profile B [--max-objects N]; compare selected request object identities on two active systems, not exact released snapshots or import predictions | scalar |
-| `get-program / -class / -function-group / -function --group / -include / -interface / -cds-view / -type-group` | read source; get-class accepts --part main/definitions/implementations/testclasses | source |
+| `get-program / -class / -function-group / -function --group / -include / -interface / -cds-view / -type-group` | read source; get-class accepts --part main/definitions/implementations/testclasses and main-only --abap-doc for short-text ABAP Doc enrichment | source |
 | `get-table / get-structure <N>` | DDIC fields (DDL on S/4) | fields |
 | `get-type-info <N>` | domain/data element with `resolved_as` | scalar |
 | `get-transaction <CODE>` | package/application/facets | scalar |
