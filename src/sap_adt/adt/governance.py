@@ -44,11 +44,17 @@ def atc_variants(pattern="*", max_items=1000):
                         params={"name": pattern, "maxItemCount": max_items})
         root = parse_xml(response.content)
         variants = _named_items(root)
-        data = {"variants": variants, "returned": len(variants)}
+        total_node = next((node for node in root
+                           if localname(node.tag) == "totalItemCount"), None)
+        total = int((total_node.text or "").strip()) if total_node is not None else None
+        truncated = total is not None and total > len(variants)
+        gaps = [f"variant catalog truncated: returned {len(variants)} of {total}"] if truncated else []
+        data = {"variants": variants, "returned": len(variants),
+                "total": total, "truncated": truncated, "evidence_gaps": gaps}
         return handlers.AdtResult(kind="scalar", data=data,
                                   object=handlers._obj("atc-variants", pattern),
                                   raw=response.text,
-                                  meta={"row_count": len(variants)})
+                                  meta={"row_count": len(variants), "partial": truncated})
     except Exception as exc:
         return handlers._err(exc)
 
@@ -145,18 +151,26 @@ def atc_failure_log(worklist_id, display_id):
                      "http://www.sap.com/adt/atc/relations/checkfailures"},
             timeout=120)
         data = {"worklist_id": worklist_id, "display_id": display_id,
-                "available": bool(response.text.strip()), "xml": response.text,
-                "log_type": None, "log_name": None}
+                "available": False, "xml": response.text,
+                "log_type": None, "log_name": None, "evidence_gaps": []}
+        detail_count = 0
         if response.text.strip():
             root = parse_xml(response.content)
             for child in root:
-                if localname(child.tag) == "type":
-                    data["log_type"] = (child.text or "").strip()
-                elif localname(child.tag) == "name":
-                    data["log_name"] = (child.text or "").strip()
+                name = localname(child.tag)
+                if name == "type":
+                    data["log_type"] = (child.text or "").strip() or None
+                elif name == "name":
+                    data["log_name"] = (child.text or "").strip() or None
+                elif name != "link":
+                    detail_count += 1
+        data["available"] = bool(data["log_type"] or data["log_name"] or detail_count)
+        if not data["available"]:
+            data["evidence_gaps"].append("no failure-log details returned; empty log shell is not complete evidence")
         return handlers.AdtResult(kind="scalar", data=data,
                                   object=handlers._obj("atc-failure-log", display_id),
-                                  raw=response.text)
+                                  raw=response.text,
+                                  meta={"partial": not data["available"]})
     except Exception as exc:
         return handlers._err(exc)
 

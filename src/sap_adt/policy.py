@@ -37,7 +37,8 @@ def validate_target(config, *, environment=None, client=None, fingerprint=None):
 def operation(command, params=None):
     params = params or {}
     approval = "not_required"
-    if command in ("run-class", "run-report", "run-abap", "run-function"):
+    if command in ("run-class", "run-report", "run-abap", "run-function",
+                   "transport check", "runtime workprocesses"):
         kind, risk, approval = "execution", "high", "fresh_confirmation_or_bound_plan"
     elif command == "run-unit-test":
         risks = set(params.get("risk_level", ("harmless",)))

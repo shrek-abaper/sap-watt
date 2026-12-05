@@ -160,7 +160,7 @@ def cross_trace(aspect):
         data = {"aspect": aspect, "items": items, "returned": len(items),
                 "evidence_gaps": []}
         if aspect in ("traces", "activations"):
-            data["detail_schema_verified"] = False
+            data["catalog_scope"] = "list_only; detail endpoints are separate commands"
         return _result(data, "cross-trace", aspect, response.text,
                        meta={"row_count": len(items)})
     except Exception as exc:

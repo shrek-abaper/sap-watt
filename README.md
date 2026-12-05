@@ -225,6 +225,25 @@ native npm runtimes expose the same commands and JSON contract. See the
 [diagnosis reference](skills/sap-adt-cli/references/test-failure-diagnosis.md)
 and [release status](CHANGELOG.md) before upgrading.
 
+**Inspect dependencies, governance and runtime evidence (CLI 1.6.9+):**
+
+```text
+Show the CDS dependency graph and related objects for ZC_EXAMPLE, list ATC
+variants/results, inspect API release state, and summarize SQLM/ST05 evidence.
+Use read-only commands where available. Report empty responses, unavailable
+features and missing samples as evidence gaps rather than proof of absence.
+```
+
+The CLI adds bounded object/CDS relation graphs, API release and ATC catalog
+reads, activation logs, text elements, Pretty Printer diffs, parameterized CDS
+previews, repository type metadata, ABAP Trace/SQLM/ST05/Cross Trace reads,
+`transport check` and `runtime workprocesses`. `transport check` and
+`runtime workprocesses` execute reviewed ABAP through the temporary-Class
+lifecycle and require `allow_execute`; neither releases a transport nor changes
+work-process state. See the [command index](skills/sap-adt-cli/SKILL.md#command-index)
+and [1.6.9 verification limits](CHANGELOG.md) before treating a result as full
+certification.
+
 Review output is an input to your release process, not the approval itself. A developer, technical lead or release manager still has to sign off, test and import.
 
 ---

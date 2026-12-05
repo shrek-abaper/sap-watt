@@ -257,7 +257,7 @@ Errors on stderr: `{ "ok": false, …, "error": {"code","message","http_status",
 | `diff` | diff-versions, transport diff, format-source --diff | `{comparison,diffs:[{from_uri,to_uri,changed,diff}],evidence_gaps}`; transport adds request/object metadata |
 | `debug` | debug primitives | `{session,state,operation,evidence_gaps,...}`; operation-specific evidence in references/debugging.md; foreground serve emits ready/final JSONL |
 | `write` | write-source | `{target,object,transport,baseline,content,plan_sha256,lock,candidate_check,part_creation,write,unlock,activation,outcome}`; part-bound source URI and parent activation scope; stage `status` ∈ accepted/verified/failed/unknown/not_attempted/skipped; `--dry-run` adds `diff`; failures retain `data` |
-| `execution` | run-class, run-report, run-abap, run-function | `{plan,preparation,execution,output,cleanup,evidence_gaps}`; wrappers add structured `result`; dry-run returns `{plan}` (snippets/wrappers also `source`); failures retain stage `data`; completed execution does not imply business success |
+| `execution` | run-class, run-report, run-abap, run-function, transport check, runtime workprocesses | `{plan,preparation,execution,output,cleanup,evidence_gaps}`; run-function and runtime workprocesses add structured `result`; transport check returns plain ABAP output and fails on missing/nonzero `TR_READ_RC`/`TR_CHECK_RC` markers or error messages; dry-run returns `{plan}` (snippets/wrappers also `source`); failures retain stage `data`; completed execution does not imply business success |
 
 > `doctor --coverage` "available" only guarantees the **resource root**
 > exists — discovery omits sub-paths, HTTP methods and required content
@@ -298,13 +298,16 @@ suitable resource" is `BAD_REQUEST`); non-CSRF 403 is `AUTH_FAILED`.
 
 ## Command index
 
-The extended discovery-audit reads and the added `get-definition` / `get-rap`
-object types require CLI **1.6.9+**. Verify the selected entry with
-`sap-watt --version` or `sap-adt --version` and check the relevant nested
-`--help` before use. Older compatible runtimes keep their existing unrelated
-workflows; never upgrade silently. On systems where a capability is disabled or
-its response schema is unavailable, report an evidence gap rather than
-inventing data or retrying state-changing methods.
+The extended discovery-audit reads, the added `get-definition` / `get-rap`
+object types, `transport check` and `runtime workprocesses` require CLI
+**1.6.9+**. The latter two also require `allow_execute` and the normal
+hash-bound execution confirmation; their options and output shapes are not
+part of older runtimes. Verify the selected entry with `sap-watt --version` or
+`sap-adt --version` and check the relevant nested `--help` before use. Older
+compatible runtimes keep their existing unrelated workflows; never upgrade
+silently. On systems where a capability is disabled or its response schema is
+unavailable, report an evidence gap rather than inventing data or retrying
+state-changing methods.
 
 Transport mutations `update-transport`, `remove-tr-object` and
 `delete-transport` require CLI **1.6.8+**; verify the available entry's version

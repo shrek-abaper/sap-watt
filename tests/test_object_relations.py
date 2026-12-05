@@ -44,6 +44,26 @@ class ObjectRelationTests(unittest.TestCase):
         self.assertEqual(kwargs["extra_headers"]["Content-Type"],
                          "application/vnd.sap.adt.objectrelations.request.v1+xml")
 
+    def test_network_parses_plural_wrappers(self):
+        self.assertIsNotNone(object_relations)
+        xml = """<oro:networkResponse xmlns:oro="http://www.sap.com/adt/objectrelations"
+ xmlns:adtcore="http://www.sap.com/adt/core">
+ <oro:objects><oro:objectReference adtcore:name="ZTABLE"
+  adtcore:type="TABL/DT" adtcore:uri="/sap/bc/adt/ddic/tables/ztable"/>
+ </oro:objects>
+ <oro:relations><oro:relation oro:relationType="parentChild">
+  <oro:object1>/sap/bc/adt/oo/classes/zexample</oro:object1>
+  <oro:object2>/sap/bc/adt/ddic/tables/ztable</oro:object2>
+ </oro:relation></oro:relations>
+</oro:networkResponse>"""
+        with patch.object(object_relations.client, "make_adt_request", return_value=Response(xml)):
+            result = object_relations.read(
+                "network", "/sap/bc/adt/oo/classes/zexample", "CLAS/OC", "ZEXAMPLE")
+        self.assertFalse(result.is_error, result.text)
+        self.assertEqual(len(result.data["objects"]), 1)
+        self.assertEqual(result.data["relations"][0]["to"],
+                         "/sap/bc/adt/ddic/tables/ztable")
+
     def test_xml_escaping_prevents_request_injection(self):
         self.assertIsNotNone(object_relations, "object_relations module is missing")
         body = object_relations.request_body('/x" onload="bad', "T", "N", "ENV").decode("utf-8")

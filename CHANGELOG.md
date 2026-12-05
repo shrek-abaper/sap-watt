@@ -1,5 +1,48 @@
 # Changelog
 
+## CLI 1.6.9 / plugin/docs 1.4.0 — 2026-12-05
+
+- Add 32 command paths across ATC governance, API release states, object/CDS
+  dependency graphs, system and activation evidence, text elements, source
+  formatting, parameterized CDS/DDIC previews, SQLM/ST05/Cross Trace and ABAP
+  Trace reads, CDS Unit dependency/double data, repository type catalog and
+  transport request checks.
+- Add `runtime workprocesses` through typed `TH_WPINFO` and `transport check`
+  through `TR_READ_REQUEST`/`TR_CHECK_REQUEST`. Both use the reviewed temporary
+  Class execution lifecycle and require `allow_execute`; transport checks do
+  not release or lock the request.
+- Extend XML definition reads to table types, DDLX, DRUL, DTDC, DTEB, DB
+  procedure proxies and KTD. Add DDLX/DRUL/DTDC source reads and
+  `get-class --abap-doc`. Preserve raw XML evidence where specialized parsing
+  is not verified.
+- Fix typed function wrappers for `LIKE <DDIC field>` imports and allow
+  underscores in real transport request identifiers. CDS dependency responses
+  containing `CDSFRWK_ERRORS` now fail closed instead of appearing successful.
+  Review hardening also binds `TR_READ_RC`/`TR_CHECK_RC` to execution failure,
+  classifies both execution-backed commands as high-risk, excludes nested
+  package references from inactive-object lists, parses wrapped relation
+  graphs, and reports ATC catalog truncation and empty failure-log shells as
+  partial evidence.
+- Live stg/QAS and dev verification covered object/CDS relations, ATC
+  variants/results/worklists, API release metadata, SQLM, ST05, Cross Trace
+  catalogs, parameterized CDS rows and metadata, activation graph, text
+  elements, formatter, system feeds, table-type/DDLX/DRUL/DTDC/DB-proxy/KTD
+  definitions, ABAP Doc HTML, `TH_WPINFO`, `TR_CHECK_REQUEST`, and a real ABAP
+  Trace hitlist. Temporary verification Classes and CDS objects were cleaned
+  up and absence read back.
+- Nonempty Trace statements/details, activation result IDs, nonempty ATC
+  failure logs, CHKE/exemption approval, DTEB instances and full-name mapping
+  remain sample- or protocol-limited. Empty lists and raw XML are not presented
+  as complete positive certification. The direct ADT workprocesses endpoint is
+  unsupported on the tested systems; `TH_WPINFO` is the verified alternative.
+- Offline release candidate: 709 Python tests, command/output and generated
+  snapshot contracts, 49 npm tests, Linux diagnostics/debugger/execution
+  smokes, Python wheel/sdist builds and isolated `sap-adt`/`sap-watt` installs.
+  Both Python entries also passed a live read-only SAP check. Linux native npm
+  install and dual-entry uninstall checks passed. Windows and both macOS
+  targets still require 1.6.9 native builds before their platform claims can be
+  updated; public registry installs are verified after publication.
+
 ## CLI 1.6.8 / plugin/docs 1.3.9 — 2026-12-03
 
 - Add controlled transport mutation commands for requests and tasks:

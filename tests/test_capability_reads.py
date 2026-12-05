@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
+from sap_adt import errors, policy
 from sap_adt.adt import handlers, lifecycle, rap
 from sap_adt.cli import cli
 
@@ -35,6 +36,18 @@ class RepositoryTypeCatalogTests(unittest.TestCase):
         self.assertEqual(result.data["types"][0]["OBJECT_TYPE"], "CLAS/OC")
         self.assertEqual(result.data["types"][0]["OBJNAME_MAXLENGTH"], "30")
         self.assertEqual(request.call_args.kwargs["method"], "POST")
+
+
+class OperationRiskTests(unittest.TestCase):
+    def test_execution_backed_new_commands_are_high_risk(self):
+        for command in ("transport check", "runtime workprocesses"):
+            with self.subTest(command=command):
+                operation = policy.operation(command)
+                self.assertEqual(operation["type"], "execution")
+                self.assertEqual(operation["risk_level"], "high")
+                self.assertTrue(operation["approval_required"])
+                self.assertEqual(operation["approval_mechanism"],
+                                 "fresh_confirmation_or_bound_plan")
 
 
 class AbapDocSourceTests(unittest.TestCase):
@@ -83,7 +96,9 @@ class InactiveObjectTests(unittest.TestCase):
  xmlns:adtcore="http://www.sap.com/adt/core">
   <ioc:object adtcore:name="ZCL_EXAMPLE" adtcore:type="CLAS/OCX"
     adtcore:uri="/sap/bc/adt/oo/classes/zcl_example"
-    adtcore:description="Example class"/>
+    adtcore:description="Example class">
+    <adtcore:packageRef adtcore:name="ZPKG" adtcore:type="DEVC/K"/>
+  </ioc:object>
 </ioc:inactiveObjects>"""
         with patch.object(handlers, "make_adt_request", return_value=FakeResponse(payload)) as request:
             result = list_inactive()
@@ -95,7 +110,7 @@ class InactiveObjectTests(unittest.TestCase):
             "type": "CLAS/OCX",
             "uri": "/sap/bc/adt/oo/classes/zcl_example",
             "description": "Example class",
-            "package": None,
+            "package": "ZPKG",
         }])
         self.assertIn("/activation/inactiveobjects", request.call_args.args[0])
 
@@ -332,6 +347,31 @@ class TransportCheckSourceTests(unittest.TestCase):
         self.assertNotIn("TR_RELEASE_REQUEST", source)
         with self.assertRaises(ValueError):
             build("P21E_C_PIS' OR '1'='1")
+
+
+class TransportCheckResultValidationTests(unittest.TestCase):
+    def _result(self, text):
+        return handlers.AdtResult(kind="execution", data={"output": {"text": text}})
+
+    def test_nonzero_read_and_check_return_codes_fail(self):
+        validate = getattr(handlers, "validate_transport_check_result", None)
+        self.assertTrue(callable(validate))
+        for text in ("TR_READ_RC=2", "TR_CHECK_RC=3 MESSAGES=1"):
+            with self.subTest(text=text):
+                result = validate(self._result(text))
+                self.assertTrue(result.is_error)
+                self.assertEqual(result.error_code, errors.EXECUTION_FAILED)
+
+    def test_zero_check_return_code_remains_success(self):
+        validate = handlers.validate_transport_check_result
+        result = validate(self._result("TR_CHECK_RC=0 MESSAGES=36\nW TK 296"))
+        self.assertFalse(result.is_error)
+
+    def test_missing_marker_is_incomplete_evidence(self):
+        validate = handlers.validate_transport_check_result
+        result = validate(self._result(""))
+        self.assertTrue(result.is_error)
+        self.assertEqual(result.error_code, errors.EXECUTION_INCOMPLETE)
 
 
 class ActivationResultMetadataTests(unittest.TestCase):

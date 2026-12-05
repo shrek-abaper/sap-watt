@@ -1,7 +1,7 @@
 {
   "name": "sap-engineering-skills",
   "displayName": "Watt SAP Engineering Skills",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "description": "Watt companion Skills for SAP engineering: governed ADT/ABAP operations, evidence-first code review, transport risk assessment and integration guidance. CLI installed separately.",
   "author": {
     "name": "shrek-abaper",

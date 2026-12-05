@@ -362,7 +362,8 @@ def _execution_options(command):
 
 
 def _run_execution(mode, name=None, source_file=None, *, timeout, max_chars,
-                   dry_run, expect_plan_sha256, yes, source_text=None):
+                   dry_run, expect_plan_sha256, yes, source_text=None,
+                   result_validator=None):
     config = _load_config()
     _require_config(config)
     _require_execute(config)
@@ -422,6 +423,8 @@ def _run_execution(mode, name=None, source_file=None, *, timeout, max_chars,
                 if source_write.sha256_text(current) != plan["source_sha256"]:
                     _gate(errors.CONTENT_CHANGED, "Snippet changed after confirmation; not executed.")
             result = handlers.execute_prepared(plan, code)
+            if result_validator is not None and not result.is_error:
+                result = result_validator(result)
     finally:
         adt_client.set_config(previous)
     if result.is_error:
@@ -1336,7 +1339,10 @@ def atc_group():
 def atc_variants_cmd(pattern, max_items):
     """List check variants through the named-item catalog."""
     from sap_adt.adt import governance
-    _output(governance.atc_variants(pattern, max_items))
+    result = governance.atc_variants(pattern, max_items)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
 
 
 @atc_group.command("results")
@@ -1378,7 +1384,10 @@ def atc_exemptions_cmd(requested_by, assessed_by, state, aggregates_only):
 def atc_failure_log_cmd(worklist_id, display_id):
     """Read the ATC check-failure log shell/details for a result display ID."""
     from sap_adt.adt import governance
-    _output(governance.atc_failure_log(worklist_id, display_id))
+    result = governance.atc_failure_log(worklist_id, display_id)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
 
 
 @atc_group.command("object")
@@ -3228,7 +3237,8 @@ def transport_check_cmd(trkorr, **options):
         source = handlers.transport_check_source(trkorr)
     except ValueError as exc:
         _emit_error(errors.classify(exc))
-    _run_execution("abap", source_text=source, **options)
+    _run_execution("abap", source_text=source,
+                   result_validator=handlers.validate_transport_check_result, **options)
 
 
 @transport_group.command("diff")

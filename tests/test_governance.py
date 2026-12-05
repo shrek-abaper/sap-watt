@@ -32,6 +32,19 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(request.call_args.kwargs["params"],
                          {"name": "*", "maxItemCount": 1000})
 
+    def test_atc_variants_mark_total_count_truncation(self):
+        self.assertIsNotNone(governance)
+        xml = """<nameditem:namedItemList xmlns:nameditem="http://www.sap.com/adt/nameditem">
+ <nameditem:totalItemCount>3</nameditem:totalItemCount>
+ <nameditem:namedItem><nameditem:name>V1</nameditem:name></nameditem:namedItem>
+</nameditem:namedItemList>"""
+        with patch.object(governance.client, "make_adt_request", return_value=Response(xml)):
+            result = governance.atc_variants("*", 1)
+        self.assertFalse(result.is_error, result.text)
+        self.assertTrue(result.data["truncated"])
+        self.assertTrue(result.meta["partial"])
+        self.assertTrue(result.data["evidence_gaps"])
+
     def test_api_release_encodes_full_object_uri_and_extracts_state(self):
         self.assertIsNotNone(governance, "governance module is missing")
         xml = """<ars:apiRelease xmlns:ars="http://www.sap.com/adt/ars">
@@ -90,6 +103,17 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(request.call_args.kwargs["extra_headers"]["X-sap-adt-relation"],
                          "http://www.sap.com/adt/atc/relations/checkfailures")
 
+
+    def test_atc_empty_failure_log_shell_is_partial_evidence(self):
+        self.assertIsNotNone(governance)
+        xml = """<log:log xmlns:log="http://www.sap.com/adt/logs/">
+ <log:type/><log:name/></log:log>"""
+        with patch.object(governance.client, "make_adt_request", return_value=Response(xml)):
+            result = governance.atc_failure_log("WORK_1", "DISPLAY_1")
+        self.assertFalse(result.is_error, result.text)
+        self.assertFalse(result.data["available"])
+        self.assertTrue(result.meta["partial"])
+        self.assertTrue(result.data["evidence_gaps"])
 
     def test_atc_exemption_view_passes_filters_and_relation(self):
         self.assertIsNotNone(governance, "governance module is missing")

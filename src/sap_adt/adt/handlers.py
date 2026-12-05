@@ -408,7 +408,7 @@ def list_inactive_objects() -> AdtResult:
         objects = []
         seen = set()
         for node in root.iter():
-            if node is root:
+            if node is root or _tag_local(node) not in ("object", "inactiveobject", "ref"):
                 continue
             attrs = _flat_attribs(node)
             if not attrs.get("name") and not attrs.get("uri"):
@@ -2518,6 +2518,33 @@ LOOP AT lt_messages INTO DATA(ls_message).
   out->write( |{{ ls_message-msgty }} {{ ls_message-msgid }} {{ ls_message-msgno }} {{ ls_message-msgv1 }} {{ ls_message-msgv2 }}| ).
 ENDLOOP.
 """
+
+
+def validate_transport_check_result(result: AdtResult) -> AdtResult:
+    """Bind TR_READ/TR_CHECK return markers to the CLI execution result."""
+    data = result.data or {}
+    text = (data.get("output") or {}).get("text") or ""
+    read_rc = re.search(r"^TR_READ_RC=(\d+)\s*$", text, re.MULTILINE)
+    check_rc = re.search(r"^TR_CHECK_RC=(\d+)\s+MESSAGES=(\d+)\s*$", text, re.MULTILINE)
+    failure = None
+    if read_rc and read_rc.group(1) != "0":
+        failure = f"TR_READ_REQUEST returned {read_rc.group(1)}; transport check did not run"
+    elif check_rc and check_rc.group(1) != "0":
+        failure = f"TR_CHECK_REQUEST returned {check_rc.group(1)}"
+    elif check_rc and re.search(r"^E\s", text, re.MULTILINE):
+        failure = "TR_CHECK_REQUEST returned error messages"
+    elif not read_rc and not check_rc:
+        result.is_error = True
+        result.error_code = errors.EXECUTION_INCOMPLETE
+        result.text = "Transport check output is missing its return-code marker"
+        data.setdefault("evidence_gaps", []).append(result.text)
+        return result
+    if failure:
+        result.is_error = True
+        result.error_code = errors.EXECUTION_FAILED
+        result.text = failure
+        data.setdefault("evidence_gaps", []).append(failure)
+    return result
 
 
 def transport_preflight(trkorr: str) -> tuple[AdtResult, dict | None]:

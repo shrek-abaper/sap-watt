@@ -69,15 +69,17 @@ def read(aspect, uri, object_type, name, context="ENV"):
             timeout=120, retry_csrf=False, allow_redirects=False)
         root = parse_xml(response.content)
         if aspect == "components":
-            components = [_value(node) for node in root if localname(node.tag) == "component"]
+            components = [_value(node) for node in root.iter()
+                          if localname(node.tag) == "component"]
             data = {"components": components, "returned": len(components),
                     "context": context, "evidence_gaps": []}
         else:
-            contexts = [_value(node) for node in root if localname(node.tag) == "context"]
-            objects = [_value(node) for node in root
+            contexts = [_value(node) for node in root.iter()
+                        if localname(node.tag) == "context"]
+            objects = [_value(node) for node in root.iter()
                        if localname(node.tag) == "objectReference"]
             relations = []
-            for node in root:
+            for node in root.iter():
                 if localname(node.tag) != "relation":
                     continue
                 relation = _value(node)

@@ -141,9 +141,9 @@ Guidance:
 
 ## Versioning
 
-- CLI: `1.6.8` (single source: `pyproject.toml`; runtime/npm/installers/entry
+- CLI: `1.6.9` (single source: `pyproject.toml`; runtime/npm/installers/entry
   inherit it).
-- Plugin/docs: `1.3.9` (`.claude-plugin/plugin.json`; must equal
+- Plugin/docs: `1.4.0` (`.claude-plugin/plugin.json`; must equal
   `compatibility.json.plugin_version`).
 - The compatibility shims were removed in the 1.4.0 source tree; no released
   artifact ever contained them, so no CLI version bump was required.
