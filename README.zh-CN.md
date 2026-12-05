@@ -84,11 +84,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 | 上线前审查 ABAP 代码 | [`abap-code-review`](skills/abap-code-review/) | 不需要，代码由你提供 |
 | 上线前评估传输请求 | [`sap-transport-gate`](skills/sap-transport-gate/) | 提供审查包或源文件时不需要；在线采集需要 CLI |
 | 查询 SAP 与 Java、Python、.NET、Node.js、BTP 的集成方式 | [`sap-integration-wiki`](skills/sap-integration-wiki/) | 不需要 |
-| 在真实系统上读写 ABAP 对象与传输请求 | [`sap-adt-cli`](skills/sap-adt-cli/) | 需要：已安装的 CLI、连接 Profile 与相应权限 |
-| 诊断 ABAP Unit 失败与运行时 Dump | [`sap-adt-cli`](skills/sap-adt-cli/) | 已有证据可离线分析；采集新证据需要 CLI 1.6.1+ 与 SAP 连接 |
-| 显式调试已批准的非生产目标 | [`sap-adt-cli`](skills/sap-adt-cli/references/debugging.md) | CLI 1.6.1+ 实验性能力；有时限的前台会话进程、独立 `allow_debug` 与逐次控制确认；诊断不会自动升级为调试 |
-| 编辑 Class 分区、检查候选源码、创建基础对象并只读查看 RAP/OData | [`sap-adt-cli`](skills/sap-adt-cli/references/development.md) | CLI 1.6.4+；受控创建与写入、缺失 include 显式授权、同源限量预览；不含 RAP 发布 |
-| 绑定环境、查询增强与 TR 影响、比对配置、聚合质量并打包需求交付证据 | [`sap-adt-cli`](skills/sap-adt-cli/references/executor.md) | CLI 1.6.6+；覆盖率/lint 报告显式绑定、Git/TR 映射、缺口不冒充通过；已有证据可离线打包，不内嵌大模型、全量索引、复杂编排或自动发布 |
+| 覆盖 SAP 开发、质量、诊断与交付：源码/DDIC/RAP、对象与 CDS 依赖图、ATC/Unit、数据预览、Trace/Dump、文档、受控写入/执行/调试、传输检查/差异与交付证据 | [`sap-adt-cli`](skills/sap-adt-cli/) 与[命令索引](skills/sap-adt-cli/SKILL.md#command-index) | 在线读取需要 CLI、Profile 与 SAP 权限；写入、传输变更、执行和调试仍需独立能力开关与逐次确认。具体版本要求和证据边界见命令索引与 CHANGELOG |
 
 `abap-code-review` 覆盖 9 个审查维度，`sap-transport-gate` 覆盖 10 个。各维度的检查项、支持的对象类型和报告契约写在对应 Skill 的 README 与 `references/` 中，本页不重复。
 
