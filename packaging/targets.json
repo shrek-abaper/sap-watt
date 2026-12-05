@@ -19,13 +19,13 @@
       "status": "verified-ci",
       "python_floor": "3.10",
       "installer": "portable tar.gz",
-      "notes": "Experimental CLI 1.6.8 macOS 15+ Apple Silicon runtime built and smoke-tested in native GitHub Actions on 2026-12-03; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47128579512, source d6b3d99f971518286e02a83e5eecef803710392f. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
+      "notes": "Experimental CLI 1.6.9 macOS 15+ Apple Silicon runtime built and smoke-tested in native GitHub Actions on 2026-12-05; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47485294196, source 2958f87. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
     },
     "darwin-x86_64": {
       "status": "verified-ci",
       "python_floor": "3.10",
       "installer": "portable tar.gz",
-      "notes": "Experimental CLI 1.6.8 macOS 15+ Intel runtime built and smoke-tested in native GitHub Actions on 2026-12-03; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47128579512, source d6b3d99f971518286e02a83e5eecef803710392f. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
+      "notes": "Experimental CLI 1.6.9 macOS 15+ Intel runtime built and smoke-tested in native GitHub Actions on 2026-12-05; both macOS jobs passed offline tests, runtime build and isolated npm installation: Actions run 47485294196, source 2958f87. No personal Mac, older macOS, live SAP, Keychain, Gatekeeper/quarantine, signing or notarization verification."
     }
   }
 }
