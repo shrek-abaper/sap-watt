@@ -2,6 +2,7 @@
 name: sap-adt-cli
 description: "Read/write live SAP ABAP source and class parts, review multi-object changes,
   create DDIC/RAP objects, run Unit regression with JUnit, inspect RAP/OData,
+  search bounded sources, batch-read source and resolve position definitions,
   execute typed local functions/BAPIs, Reports with selections and ABAP snippets,
   inspect DDIC and transport requests
   via Watt (sap-watt) or the compatible sap-adt CLI. Use for repository search, where-used, syntax checks, ABAP
@@ -364,6 +365,8 @@ before using them and do not retry them through an older compatible CLI.
 | `query-feed <URI> [--query FQL] [--max-results N] [--page-uri URI]` | one advertised feed page; `$query`/`$top`; next_uri is explicit, never auto-fetch all | feeds |
 | `get-dump <ID_OR_URI> [--max-chars N]` | runtime dump XML metadata + bounded diagnostic chapters; partial detail exits 1 with gaps/ST22 fallback | dumps |
 | `get-source <URI> [--start-line N] [--end-line N]` | read a returned repository source/test include URI on the current profile; optional one-based line window | source |
+| `get-source-batch [--uri URI] [--object TYPE:NAME] [--object-type T] [--part P] [--version working\|active]` | read up to 50 sources with per-object errors and 2/8 MiB item/total budgets; partial evidence exits 1 | scalar |
+| `goto-definition <TYPE> <N> --line N --column N [--group G] [--part P] [--implementation]` | POST current source position to ADT navigation/target without saving; empty reference is found=false | scalar |
 | `check-source <TYPE> <N> --file F [--part P] [--group G]` | check an unsaved candidate buffer; failed/unavailable is nonzero and preserves evidence; no mutation | findings |
 | `create-object <TYPE> <N> --package P --description D [--group G] [--transport T] [--software-component C] [--transport-layer L] [--service-definition S] [--binding-protocol V2\|V4] [--binding-category 0\|1] [--dry-run] [--yes --expect-plan-sha256 H]` | explicit supported type; create once, revalidate absence/dependencies and read back metadata; no implicit source/activation/publication | scalar |
 | `get-definition <domain\|data-element\|srvb\|table-type\|ddlx\|drul\|dtdc\|dteb\|db-procedure-proxy\|ktd> <N>` | XML definition in scalar envelope; only domain/data-element writes are supported | scalar |
@@ -402,6 +405,7 @@ before using them and do not retry them through an older compatible CLI.
 | `get-table / get-structure <N>` | DDIC fields (DDL on S/4) | fields |
 | `get-type-info <N>` | domain/data element with `resolved_as` | scalar |
 | `get-transaction <CODE>` | package/application/facets | scalar |
+| `search-source <TERM> [--object N] [--package P] [--object-type T] [--context-lines N] [--max-matches N]` | literal case-insensitive search over bounded fetched sources; exact objects or one direct package, never a whole-system index; gaps/truncation exit 1 | scalar |
 | `search-object "<PATTERN>" [--max-results N]` | wildcard search (`*`) | objects |
 | `get-package <N>` | package contents | objects |
 | `where-used <TYPE> <N> [--group G] [--max-results N] [--depth 1..5] [--max-nodes N]` | static references; depth greater than 1 adds a bounded deduplicated graph, gaps exit 1; never proves dynamic impact completeness | objects |

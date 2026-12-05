@@ -1,5 +1,24 @@
 # Changelog
 
+## CLI 1.6.12 — 2026-12-05
+
+- Add `search-source` for literal, case-insensitive search over exact objects
+  or one direct package. Results include object/URI, line/column and bounded
+  context; read failures, package limits and match truncation remain visible.
+- Add `get-source-batch` for up to 50 object/source-URI reads with 2 MiB
+  per-source and 8 MiB total budgets, per-item errors and source hashes.
+- Add `goto-definition` for position-level ADT navigation using a POSTed
+  current-source candidate buffer. Empty references return `found:false`;
+  neither command saves nor activates source.
+- Expose all three read primitives through the MCP allowlist and document that
+  local bounded search is not SAP HANA full-text search or proof of dynamic
+  impact.
+- Verification: 743 Python tests, 124-command contract, generated snapshots and
+  49 npm tests passed. Live `stg` checks found two literal matches, read two
+  classes (7033 bytes) in one batch and resolved a class-name definition to a
+  real source URI/line. Package-wide search, partial byte budgets and
+  implementation navigation remain fixture-tested rather than live-certified.
+
 ## CLI 1.6.11 — 2026-12-05
 
 - Add dependency-free `mcp serve` and `mcp list-tools`. The stdio JSON-RPC
@@ -12,10 +31,11 @@
   SQL/data preview, local file buffers and evidence-producing file writers
   from the initial catalog.
 - Verification: 735 Python tests, 121-command contract, generated snapshots and
-  49 npm tests passed. A real `stg` stdio handshake listed 55 tools and completed
+  49 npm tests passed. A real `stg` stdio handshake listed 56 tools and completed
   a bounded `search-object` call with the selected profile; stderr was empty
-  and stdout contained only the three JSON-RPC responses. MCP write tools and
-  non-stdio transports remain unverified/unsupported.
+  and stdout contained only the three JSON-RPC responses. The final catalog
+  excludes the local-file `type-hierarchy` command and contains 55 tools. MCP
+  write tools and non-stdio transports remain unverified/unsupported.
 
 ## CLI 1.6.10 — 2026-12-05
 

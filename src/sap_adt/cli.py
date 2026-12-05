@@ -1899,6 +1899,71 @@ def get_source_cmd(uri, start_line, end_line):
     _output(handlers.get_source(uri, start_line=start_line, end_line=end_line))
 
 
+@cli.command("get-source-batch", help_group=_SOURCE_HELP,
+             short_help="Read up to 50 explicit object or source URIs with bounded bytes.")
+@click.option("--uri", "uris", multiple=True, help="Relative ADT source URI; repeatable.")
+@click.option("--object", "objects", multiple=True,
+              help="TYPE:NAME or TYPE:NAME:GROUP; repeatable.")
+@click.option("--object-type", "object_type", default="class", show_default=True)
+@click.option("--group", default=None)
+@click.option("--part", type=click.Choice(PARTS), default="main", show_default=True)
+@click.option("--version", type=click.Choice(["working", "active"]), default="working", show_default=True)
+def get_source_batch_cmd(**options):
+    """Batch source evidence with per-object errors and a 2/8 MiB item/total budget."""
+    from sap_adt.adt import code_intelligence
+    try:
+        result = code_intelligence.source_batch(**options)
+    except Exception as exc:
+        _emit_error(errors.classify(exc))
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        sys.exit(1)
+
+
+@cli.command("search-source", help_group=_FIND_HELP,
+             short_help="Search literal text in a bounded set of current ABAP sources.")
+@click.argument("term")
+@click.option("--object", "object_names", multiple=True, help="Exact object name; repeatable.")
+@click.option("--object-type", "object_type",
+              type=click.Choice(["class", "program", "interface", "include", "function"]),
+              default="class", show_default=True)
+@click.option("--group", default=None)
+@click.option("--package", default=None, help="Direct package scope for class/program/interface.")
+@click.option("--version", type=click.Choice(["working", "active"]), default="working", show_default=True)
+@click.option("--context-lines", type=click.IntRange(0, 5), default=2, show_default=True)
+@click.option("--max-objects", type=click.IntRange(1, 20), default=20, show_default=True)
+@click.option("--max-matches", type=click.IntRange(1, 200), default=100, show_default=True)
+def search_source_cmd(**options):
+    """Literal, case-insensitive local search over fetched sources; no whole-system index."""
+    from sap_adt.adt import code_intelligence
+    try:
+        result = code_intelligence.search_source(**options)
+    except Exception as exc:
+        _emit_error(errors.classify(exc))
+    _output(result)
+    if (result.meta or {}).get("partial") or (result.meta or {}).get("truncated"):
+        sys.exit(1)
+
+
+@cli.command("goto-definition", help_group=_SOURCE_HELP,
+             short_help="Resolve a source token to an ADT definition without saving.")
+@click.argument("object_type")
+@click.argument("name")
+@click.option("--line", type=click.IntRange(1), required=True)
+@click.option("--column", type=click.IntRange(0), required=True)
+@click.option("--group", default=None)
+@click.option("--part", type=click.Choice(PARTS), default="main", show_default=True)
+@click.option("--implementation", is_flag=True, help="Navigate to implementation instead of definition.")
+def goto_definition_cmd(object_type, name, **options):
+    """POST the current source buffer and position to ADT navigation/target."""
+    from sap_adt.adt import code_intelligence
+    try:
+        result = code_intelligence.goto_definition(object_type, name, **options)
+    except Exception as exc:
+        _emit_error(errors.classify(exc))
+    _output(result)
+
+
 @cli.command("diagnose", help_group=_DIAGNOSIS_HELP, help_order=65,
              short_help="Collect a bounded diagnostic evidence ZIP.")
 @click.option("--dump-id", default=None)

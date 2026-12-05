@@ -10,6 +10,38 @@ definition endpoints, no-conversion/no-publication boundaries and separate
 create/source approval phases. Those additions are offline-tested, not covered
 by the older live-verification paragraph below.
 
+## Bounded source understanding (CLI 1.6.12+)
+
+Check each command's help before using an older runtime. These read-only
+primitives reduce Agent round trips without claiming a system-wide code index:
+
+```bash
+sap-adt search-source 'BAPI_PO_CREATE1' --object ZCL_ORDER --context-lines 2
+sap-adt search-source 'NEEDLE' --package ZDEV --object-type class --max-matches 50
+sap-adt get-source-batch --object class:ZCL_A --object class:ZCL_B \
+  --uri /sap/bc/adt/programs/programs/zreport/source/main
+sap-adt goto-definition class ZCL_ORDER --line 42 --column 17
+```
+
+`search-source` is literal and case-insensitive. Object names must be exact;
+broad `Z*`/`Y*` selections are refused. Package scope is direct and currently
+supports class/program/interface filtering. At most 20 objects and 200 matches
+are allowed; each source is limited to 2 MiB. It fetches current working sources
+by default (`--version active` selects active) and searches locally. Read
+failures and package truncation are evidence gaps; match truncation also exits
+1. It is not HANA full-text search and does not prove dynamic references.
+
+`get-source-batch` accepts up to 50 `--uri` and `--object` values, with a 2 MiB
+per-source and 8 MiB total budget. Object syntax is `TYPE:NAME` or
+`TYPE:NAME:GROUP`. Per-object failures and unattempted items remain visible and
+make the command exit 1; a returned source hash binds the exact text.
+
+`goto-definition` reads the current source and POSTs that candidate buffer with
+a line/column fragment to `/navigation/target`. It never locks or saves. The
+returned `object_uri`, `line` and `column` locate the target; an empty reference
+is `found:false`, not a guessed object. Navigation is position-specific and
+does not replace `where-used` for impact analysis.
+
 ## Class source parts
 
 ```bash
