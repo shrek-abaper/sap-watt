@@ -205,6 +205,22 @@ ST22。Python 包与原生 npm 运行时提供相同命令和 JSON 契约。升�
 [诊断说明](skills/sap-adt-cli/references/test-failure-diagnosis.md)与
 [发布状态](CHANGELOG.md)。
 
+**检查依赖、治理与运行时证据（CLI 1.6.9+）：**
+
+```text
+展示 ZC_EXAMPLE 的 CDS 依赖图和关联对象，列出 ATC 变体与历史结果，
+检查 API release 状态，并汇总 SQLM/ST05 运行时证据。优先使用只读命令；
+空结果、功能不可用和缺少样本必须明确标为证据缺口，不能解释为“不存在”。
+```
+
+CLI 新增有界对象/CDS 关系图、API release 与 ATC 目录读取、激活日志、文本元素、
+Pretty Printer 差异、参数化 CDS 预览、仓库类型元数据、ABAP Trace/SQLM/ST05/
+Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
+后两者通过受审阅的临时 Class 生命周期执行 ABAP，需要 `allow_execute`；
+它们不会释放传输，也不会改变工作进程状态。完整限制见
+[命令索引](skills/sap-adt-cli/SKILL.md#command-index)与
+[1.6.9 验证范围](CHANGELOG.md)。
+
 审查输出是上线流程的输入，而不是审批本身。开发、技术负责人或发布经理仍需完成签字、测试与导入。
 
 ---

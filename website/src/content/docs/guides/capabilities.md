@@ -19,12 +19,12 @@ Watt **面向 SAP 全生命周期演进**，当前以 ADT / ABAP 为基础，不
 
 | 领域 | 当前能力 | 代表 CLI |
 |---|---|---|
-| 系统理解 | 搜索对象、源码与 DDIC 查询、静态引用与影响证据 | `search-object`、`get-class`、`get-table`、`where-used` |
-| 受控开发 | 候选源码检查、源码写入、对象创建、受控多对象变更 | `check-source`、`write-source`、`create-object`、`apply-change-set` |
-| 质量与验证 | 语法、ATC、Unit 回归与 JUnit、质量证据汇总 | `syntax-check`、`run-atc`、`run-unit-test`、`quality-check` |
-| 诊断与执行 | Dump 与诊断取证、显式 ABAP/函数执行、实验性调试 | `get-dump`、`diagnose`、`run-abap`、`run-function`、`debug …` |
-| 传输与交付 | 材料采集、差异与静态风险分析、跨系统对象比较、交付证据打包 | `transport collect`、`transport diff`、`transport analyze`、`transport compare`、`delivery pack` |
-| 数据与集成观察 | SELECT 预览、配置快照与比较、只读 RAP/OData 检查 | `run-sql`、`config-data read`、`config-data compare`、`get-rap`、`odata-read` |
+| 系统理解 | 搜索对象、源码与 DDIC 查询、静态引用、对象/CDS 依赖图、API release 状态 | `search-object`、`get-class`、`get-table`、`where-used`、`cds-dependencies`、`api-release` |
+| 受控开发 | 候选源码检查、源码写入、对象创建、受控多对象变更、格式化差异 | `check-source`、`write-source`、`create-object`、`apply-change-set`、`format-source` |
+| 质量与验证 | 语法、ATC 执行与变体/结果/worklist 治理、Unit 回归与 JUnit、质量证据汇总 | `syntax-check`、`run-atc`、`atc variants`、`atc worklist`、`run-unit-test`、`quality-check` |
+| 诊断与执行 | Dump 与诊断取证、SQLM/ST05/Trace/工作进程证据、显式 ABAP/函数执行、实验性调试 | `get-dump`、`diagnose`、`runtime sqlm`、`runtime st05`、`runtime trace`、`runtime workprocesses`、`run-abap`、`run-function`、`debug …` |
+| 传输与交付 | 材料采集、差异与静态风险分析、只读请求检查、跨系统对象比较、交付证据打包 | `transport collect`、`transport diff`、`transport check`、`transport analyze`、`transport compare`、`delivery pack` |
+| 数据与集成观察 | 参数化 CDS/DDIC 预览、配置快照与比较、只读 RAP/OData 检查 | `preview-data`、`run-sql`、`config-data read`、`config-data compare`、`get-rap`、`odata-read` |
 
 在线能力取决于 CLI 版本、SAP 端点与权限。调试仍为实验性；静态影响分析不证明动态依赖完整，
 跨系统对象比较不预测实际导入结果，OData 读取不包含服务发布或业务写入。
