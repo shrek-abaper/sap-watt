@@ -7,7 +7,7 @@
       "status": "verified-local",
       "python_floor": "3.10",
       "installer": "packaging/windows/setup.iss (Inno Setup 6, per-user default)",
-      "notes": "CLI 1.7.0 Windows x64 runtime built with Windows Python 3.12 via WSL interop on 2026-12-05. Isolated sap-adt/sap-watt npm installs, version checks and both uninstall orders passed with the local ZIP; Windows-local npm regressions passed 43 with 6 platform-specific skips and 0 failures. The Inno Setup desktop installer was not rebuilt or verified for 1.7.0. No live Windows SAP access, graphical install or actual PATH mutation is certified."
+      "notes": "CLI 1.7.0 Windows x64 runtime built with Windows Python 3.12 via WSL interop on 2026-12-05. Isolated sap-adt/sap-watt npm installs, version checks and both uninstall orders passed with the local ZIP; Windows-local npm regressions passed 43 with 6 platform-specific skips and 0 failures. The Inno Setup 6.7.4 desktop installer also passed temporary-path silent install, same-version upgrade, PATH/config preservation and uninstall smoke. No live Windows SAP access, graphical install, code signing or actual PATH mutation is certified."
     },
     "linux-x86_64": {
       "status": "verified-local",

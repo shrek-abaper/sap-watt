@@ -28,8 +28,9 @@ Linux and Windows native runtimes passed diagnostics/debugger/execution or
 isolated npm dual-entry smoke as applicable. Windows-local npm regressions
 passed 43 with 6 platform-specific skips and 0 failures. Both macOS targets
 passed offline tests, native build and isolated npm installation in Actions run
-47527475346. The Windows Inno Setup installer was not rebuilt for 1.7.0; public
-registry installation and marketplace verification remain post-publish checks.
+47527475346. The Windows Inno Setup 6.7.4 installer also passed temporary-path silent
+install, same-version upgrade, PATH/config preservation and uninstall smoke.
+Public registry installation and marketplace verification passed after publication.
 
 ### Internal structure
 
