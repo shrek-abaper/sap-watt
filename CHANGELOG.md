@@ -1,6 +1,6 @@
 # Changelog
 
-## CLI 1.7.0 — 2026-12-05
+## CLI 1.7.0 / plugin/docs 1.4.1 — 2026-12-05
 
 Includes the unreleased 1.6.10–1.6.13 development increments; no intermediate
 1.6.10–1.6.13 package was published to npm or PyPI.
