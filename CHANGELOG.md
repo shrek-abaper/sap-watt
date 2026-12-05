@@ -38,10 +38,11 @@
 - Offline release candidate: 709 Python tests, command/output and generated
   snapshot contracts, 49 npm tests, Linux diagnostics/debugger/execution
   smokes, Python wheel/sdist builds and isolated `sap-adt`/`sap-watt` installs.
-  Both Python entries also passed a live read-only SAP check. Linux native npm
-  install and dual-entry uninstall checks passed. Windows and both macOS
-  targets still require 1.6.9 native builds before their platform claims can be
-  updated; public registry installs are verified after publication.
+  Both Python entries also passed a live read-only SAP check. Linux and Windows
+  native npm install/version/dual-entry uninstall checks passed; Windows-local
+  npm regressions passed 43 with 6 platform-specific skips and 0 failures.
+  Both macOS targets still require 1.6.9 native builds before their platform
+  claims can be updated; public registry installs are verified after publication.
 
 ## CLI 1.6.8 / plugin/docs 1.3.9 — 2026-12-03
 
