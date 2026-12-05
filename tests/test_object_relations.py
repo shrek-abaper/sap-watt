@@ -3,9 +3,30 @@ import unittest
 from unittest.mock import patch
 
 try:
-    from sap_adt.adt import object_relations
+    from sap_adt.adt import handlers, object_relations
 except ImportError:
     object_relations = None
+    handlers = None
+
+
+class _FakeConfig:
+    def base_url(self):
+        return "https://sap.example.invalid"
+
+
+_config_patch = None
+
+
+def setUpModule():
+    global _config_patch
+    if handlers is not None:
+        _config_patch = patch.object(handlers, "get_config", return_value=_FakeConfig())
+        _config_patch.start()
+
+
+def tearDownModule():
+    if _config_patch is not None:
+        _config_patch.stop()
 
 
 class Response:

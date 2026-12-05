@@ -9,6 +9,25 @@ from sap_adt.adt import handlers, lifecycle, rap
 from sap_adt.cli import cli
 
 
+class _FakeConfig:
+    def base_url(self):
+        return "https://sap.example.invalid"
+
+
+_config_patch = None
+
+
+def setUpModule():
+    global _config_patch
+    _config_patch = patch.object(handlers, "get_config", return_value=_FakeConfig())
+    _config_patch.start()
+
+
+def tearDownModule():
+    if _config_patch is not None:
+        _config_patch.stop()
+
+
 class FakeResponse:
     def __init__(self, payload):
         self.content = payload.encode("utf-8") if isinstance(payload, str) else payload

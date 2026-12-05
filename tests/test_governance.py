@@ -4,9 +4,30 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
-    from sap_adt.adt import governance
+    from sap_adt.adt import governance, handlers
 except ImportError:
     governance = None
+    handlers = None
+
+
+class _FakeConfig:
+    def base_url(self):
+        return "https://sap.example.invalid"
+
+
+_config_patch = None
+
+
+def setUpModule():
+    global _config_patch
+    if handlers is not None:
+        _config_patch = patch.object(handlers, "get_config", return_value=_FakeConfig())
+        _config_patch.start()
+
+
+def tearDownModule():
+    if _config_patch is not None:
+        _config_patch.stop()
 
 
 class Response:

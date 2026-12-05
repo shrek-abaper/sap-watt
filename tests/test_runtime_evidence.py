@@ -5,9 +5,30 @@ from unittest.mock import patch
 from sap_adt.adt import handlers
 
 try:
-    from sap_adt.adt import runtime_evidence
+    from sap_adt.adt import handlers, runtime_evidence
 except ImportError:
     runtime_evidence = None
+    handlers = None
+
+
+class _FakeConfig:
+    def base_url(self):
+        return "https://sap.example.invalid"
+
+
+_config_patch = None
+
+
+def setUpModule():
+    global _config_patch
+    if handlers is not None:
+        _config_patch = patch.object(handlers, "get_config", return_value=_FakeConfig())
+        _config_patch.start()
+
+
+def tearDownModule():
+    if _config_patch is not None:
+        _config_patch.stop()
 
 
 class Response:
