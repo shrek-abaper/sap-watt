@@ -10,8 +10,8 @@
       "name": "sap-engineering-skills",
       "source": {
         "source": "archive",
-        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/sap-adt-v1.6.9/sap-engineering-skills-1.4.0.zip",
-        "sha256": "af411fea1bec436f31eb21a903db17ba71f1948c73cb1c451348d4d3b1498179"
+        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/sap-adt-v1.7.0/sap-engineering-skills-1.4.1.zip",
+        "sha256": "e22fb624dd36c70c840dbc7d7188a7f1d5820895e35554959b342e0f3043d3f8"
       },
       "description": "Watt engineering CLI guidance, ABAP review, transport release assessment, and SAP integration knowledge."
     }
