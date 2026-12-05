@@ -1,4 +1,4 @@
-# MCP stdio adapter (CLI 1.6.11+)
+# MCP stdio adapter (CLI 1.7.0+)
 
 Check `sap-adt mcp --help` before use. The adapter is dependency-free and uses
 newline-delimited JSON-RPC over stdin/stdout. It negotiates `2025-06-18`,

@@ -10,7 +10,7 @@ definition endpoints, no-conversion/no-publication boundaries and separate
 create/source approval phases. Those additions are offline-tested, not covered
 by the older live-verification paragraph below.
 
-## Bounded source understanding (CLI 1.6.12+)
+## Bounded source understanding (CLI 1.7.0+)
 
 Check each command's help before using an older runtime. These read-only
 primitives reduce Agent round trips without claiming a system-wide code index:

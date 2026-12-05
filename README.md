@@ -295,7 +295,7 @@ ECC 6.0 and S/4HANA are the target systems. Online use requires the ADT services
 
 Discovery paths vary between agents — see [docs/agents/](docs/agents/).
 
-**MCP clients (CLI 1.6.11+):** run `sap-watt --profile dev mcp serve` (or `sap-adt`) for the explicit read-only tool catalog. The adapter reuses the same CLI authorization, target guards and JSON error envelopes; it exposes no write, execution, debug or configuration tools. See [MCP reference](skills/sap-adt-cli/references/mcp.md) for client configuration.
+**MCP clients (CLI 1.7.0+):** run `sap-watt --profile dev mcp serve` (or `sap-adt`) for the explicit read-only tool catalog. The adapter reuses the same CLI authorization, target guards and JSON error envelopes; it exposes no write, execution, debug or configuration tools. See [MCP reference](skills/sap-adt-cli/references/mcp.md) for client configuration.
 
 ---
 

@@ -48,7 +48,7 @@ else profile value if declared; else legacy global.
   pause execution or let application code write business data even when
   source writes are disabled. Keep per-action approval and scoped cleanup.
 
-## Package and namespace policy (CLI 1.6.10+)
+## Package and namespace policy (CLI 1.7.0+)
 
 Use `profile policy` to restrict generic source mutations independently of the
 write flag. Package values are case-insensitive glob patterns such as `ZDEV*`

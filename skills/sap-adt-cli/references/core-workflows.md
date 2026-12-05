@@ -251,7 +251,7 @@ and unattempted operations. Previous writes remain; no atomicity, automatic
 rollback, source restoration, deletion of created objects or replay is claimed.
 `WRITE_INCOMPLETE` after a final gate failure does not mean nothing changed.
 
-From CLI 1.6.10, a real CLI change-set target also writes
+From CLI 1.7.0, a real CLI change-set target also writes
 `~/.sap-adt-cli/change-set-audit.jsonl` (mode 0600 where supported). Events bind
 the run ID, plan hash, target fingerprint, explicit manifest transports,
 operation/stage/status and error code. They do not contain source, diffs,

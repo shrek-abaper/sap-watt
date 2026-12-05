@@ -105,7 +105,7 @@ bytes are used (not staged index blobs). Missing/deleted content is a gap.
 Existing `.abapgit.xml` can be included; no SAP abapGit serializer is invoked,
 and the delta archive is not certified as an importable abapGit repository.
 
-### Bidirectional Git/TR trace (CLI 1.6.13+)
+### Bidirectional Git/TR trace (CLI 1.7.0+)
 
 ```bash
 sap-adt --profile dev -f json git trace DEVK900001 \

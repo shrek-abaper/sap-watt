@@ -1,6 +1,9 @@
 # Changelog
 
-## CLI 1.6.13 — 2026-12-05
+## CLI 1.7.0 — 2026-12-05
+
+Includes the unreleased 1.6.10–1.6.13 development increments; no intermediate
+1.6.10–1.6.13 package was published to npm or PyPI.
 
 - Add `git trace TR --repo ... --mapping-file ...` for bidirectional traceability
   between explicit object/file mappings, local commit history and current TR
@@ -19,7 +22,7 @@
   unmapped-object gap. History rename following, all-ref provenance and full
   AFF schema validation remain outside this implementation.
 
-## CLI 1.6.12 — 2026-12-05
+### Bounded source understanding
 
 - Add `search-source` for literal, case-insensitive search over exact objects
   or one direct package. Results include object/URI, line/column and bounded
@@ -38,7 +41,7 @@
   real source URI/line. Package-wide search, partial byte budgets and
   implementation navigation remain fixture-tested rather than live-certified.
 
-## CLI 1.6.11 — 2026-12-05
+### MCP stdio adapter
 
 - Add dependency-free `mcp serve` and `mcp list-tools`. The stdio JSON-RPC
   server negotiates three MCP protocol versions and exposes an explicit
@@ -56,7 +59,7 @@
   excludes the local-file `type-hierarchy` command and contains 55 tools. MCP
   write tools and non-stdio transports remain unverified/unsupported.
 
-## CLI 1.6.10 — 2026-12-05
+### Governed change sets and evidence
 
 - Add profile-scoped package glob and object-namespace prefix policy for
   source creation, writes, definitions, deletion, activation and change sets.
