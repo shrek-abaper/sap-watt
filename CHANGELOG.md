@@ -1,5 +1,13 @@
 # Changelog
 
+## Plugin 1.4.3 — 2026-12-19
+
+- Renamed the Claude Code marketplace from `sap-engineering` to `sap-watt`.
+  The new installation ID is `sap-watt-skills@sap-watt`. The GitHub source,
+  plugin name and four Skill IDs are unchanged. Existing installations must
+  remove the old marketplace and add the same GitHub source again.
+- Plugin-only release. The Watt and sap-adt CLIs remain at 1.7.0.
+
 ## Plugin 1.4.2 — 2026-12-19
 
 - Renamed the Claude Code plugin to `sap-watt-skills`; the marketplace remains
