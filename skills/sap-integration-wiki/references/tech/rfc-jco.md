@@ -1,5 +1,19 @@
 # RFC / JCo Integration Reference
 
+## Contents
+
+- Table of Contents
+- 1. When to Use RFC/JCo
+- 2. JCo Dependency Setup
+- 3. Connection Properties Reference
+- 4. Direct Connection vs Load Balancing
+- 5. Connection Pool Configuration
+- 6. Calling a BAPI — Java Code Template
+- 7. Reading the RETURN Table
+- 8. Common JCo Exceptions
+- 9. Non-JVM Options (Python, .NET)
+- 10. RFC Destination Types
+
 ## Table of Contents
 
 1. [When to Use RFC/JCo](#1-when-to-use-rfcjco)

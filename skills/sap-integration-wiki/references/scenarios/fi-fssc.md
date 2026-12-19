@@ -1,5 +1,18 @@
 # Financial Shared Service Center (FSSC) — SAP Integration
 
+## Contents
+
+- Table of Contents
+- 1. Architecture Overview
+- 2. Pattern A: Direct API Integration
+- 3. Pattern B: BTP-Mediated Integration
+- 4. Pattern C: SAP Central Finance (CFIN)
+- 5. Kingdee ↔ SAP Data Mapping by Domain
+- 6. SAP API Catalog for FSSC Use Cases
+- 7. Implementation Checklist
+- 8. Common Pitfalls
+- 9. ECC 6.0 Architecture Constraints
+
 ## Table of Contents
 
 1. [Architecture Overview](#1-architecture-overview)

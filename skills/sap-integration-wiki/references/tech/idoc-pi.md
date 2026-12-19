@@ -1,5 +1,18 @@
 # IDoc / SAP PI-PO Integration Reference
 
+## Contents
+
+- Table of Contents
+- 1. When to Use IDoc
+- 2. IDoc Anatomy
+- 3. Inbound IDoc Processing Setup
+- 4. Outbound IDoc Triggering
+- 5. IDoc Status Lifecycle
+- 6. SAP PI/PO Channel Types
+- 7. Monitoring IDocs
+- 8. ORDERS05 Key Segments
+- 9. Common Error Patterns
+
 ## Table of Contents
 
 1. [When to Use IDoc](#1-when-to-use-idoc)

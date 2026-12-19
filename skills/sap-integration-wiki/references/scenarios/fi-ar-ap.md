@@ -1,5 +1,20 @@
 # FI: Accounts Receivable & Accounts Payable Integration
 
+## Contents
+
+- Table of Contents
+- Scenario Overview
+- 1. Query AR/AP Open Items via OData
+- 2. Read Payment Terms via Business Partner API
+- 3. Create Supplier Invoice via OData
+- 4. Post AP Document via BAPI (Vendor Invoice)
+- 5. Post AR Document via BAPI (Customer Invoice)
+- 6. Post Vendor Payment (KZ) — Clearing Open Item
+- 7. Document Parking
+- 8. Down Payments and Special GL Indicators
+- 10. ECC 6.0: JCo-Only AR/AP Path
+- 11. Common Pitfalls
+
 ## Table of Contents
 
 1. [Scenario Overview](#scenario-overview)

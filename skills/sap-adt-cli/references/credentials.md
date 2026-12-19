@@ -6,34 +6,25 @@ password, or when a user reports credential/keystore problems. See
 
 ## First-time setup
 
-Run `status` first; on `CONFIG_MISSING`, collect all credentials in a SINGLE
-question call (one array, not field-by-field — sequential calls open separate
-UI tabs that can overwrite earlier answers). Fields:
+Run `status` first. On `CONFIG_MISSING`, guide the user through local
+configuration. Ask only for missing non-secret settings:
 
 1. SAP System URL — include port, e.g. `https://my-sap.example.com:8000`
 2. SAP Username — dialog user, e.g. `DEVELOPER`
-3. SAP Password — SAP logon password
-4. SAP Client — 3 digits, e.g. `100`
-5. Skip SSL check? — yes for self-signed/internal, no for production
+3. SAP Client — 3 digits, e.g. `100`
 
-Save non-secret fields with one command, then store the password:
+Save non-secret fields, then have the user enter the password in the local
+hidden prompt. Never ask for it in chat or a question form.
 
 ```bash
 sap-adt configure --profile dev \
   --url "https://my-sap-dev.example.com:8000" \
   --username "DEVELOPER" --client "100"
-# add --no-verify-ssl when skipping the certificate check
 sap-adt credentials set dev        # hidden prompt
 ```
 
-Non-interactive alternative (avoids shell history; configure moves the value
-into the keystore and removes it from config.json):
-
-```bash
-SAP_PASSWORD="mysecret" sap-adt configure --profile dev \
-  --url "https://my-sap-dev.example.com:8000" \
-  --username "DEVELOPER" --client "100"
-```
+For non-interactive setup, use a locally injected `SAP_PASSWORD` rather
+than putting a literal password in the command or shell history.
 
 Verify with `status`. Flagged configure failures are JSON error envelopes
 (`CONFIG_MISSING` for missing fields, exit 2; `BAD_REQUEST` for an invalid

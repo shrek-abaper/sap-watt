@@ -1,5 +1,19 @@
 # SAP Integration Best Practices
 
+## Contents
+
+- Table of Contents
+- Connection Management
+- Authentication & Secrets
+- Error Handling
+- Idempotency & Duplicate Prevention
+- Retry Logic
+- Performance & Throughput
+- Observability & Monitoring
+- Testing Strategy
+- Versioning & Compatibility
+- Security Hardening Checklist
+
 ## Table of Contents
 - [Connection Management](#connection-management)
 - [Authentication & Secrets](#authentication--secrets)

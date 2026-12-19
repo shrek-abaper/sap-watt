@@ -35,7 +35,7 @@ CLI **1.6.6** 新增目标/环境校验、增强/BAdI/消息类/锁对象元数�
 Unit 门禁/覆盖率证据和结果包、诊断包、TR 分析、单表/单视图配置差异、
 语法/ATC/abaplint 质量聚合、本地 Git/TR 映射及需求交付包。
 全部命令支持显式 JSON，同时保留人类可读文本。详见
-[原子执行器指南](references/executor.md)和[完整命令索引](SKILL.md#command-index)。
+[原子执行器指南](references/executor.md)和[完整命令索引](references/command-index.md)。
 
 覆盖率与 abaplint 采用显式绑定的外部报告，不冒称已认证的 SAP 原生测量。
 Git 导出现有仓库文件，不伪造 SAP abapGit 序列化。零测试、不可用检查引擎和

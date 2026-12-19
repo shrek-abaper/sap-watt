@@ -33,22 +33,23 @@ Watt **面向 SAP 全生命周期演进**，当前以 ADT / ABAP 为基础，不
 
 | Skill | 适用任务 | 是否需要 SAP 连接 |
 |---|---|---|
-| [`sap-adt-cli`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-adt-cli) | 在线开发、诊断、测试、变更与工程证据工作流 | 在线操作需要 CLI 与连接；解释已有材料不需要 |
-| [`abap-code-review`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/abap-code-review) | 九个维度的 ABAP 代码审查与证据化报告 | 不需要，由你提供源码 |
-| [`sap-transport-gate`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-transport-gate) | 十个维度的传输风险评估与证据缺口识别 | 离线材料不需要；在线采集才需要 |
-| [`sap-integration-wiki`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-integration-wiki) | SAP 与 Java、Python、.NET、Node.js、BTP 等的集成指导 | 不需要 |
+| [`sap-adt-cli`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-adt-cli) | 在线开发、诊断、测试、传输查询与差异取证，不作发布决策 | 在线操作需要 CLI 与连接；解释已有材料不需要 |
+| [`abap-code-review`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/abap-code-review) | 从九个维度审查提供的 ABAP 源码，不代表整个传输请求的评估 | 不需要，由你提供源码 |
+| [`sap-transport-gate`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-transport-gate) | 评估传输请求能否进入 QAS 或生产环境，报告风险和证据缺口，不执行传输 | 离线材料不需要；在线采集才需要 |
+| [`sap-integration-wiki`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-integration-wiki) | 为 Java、Python、.NET、Node.js、BTP 等提供 SAP 集成选型与排障指导，不操作在线系统 | 不需要 |
 
 ## 场景如何组合
 
 例如“评估一个传输请求是否具备进入下一环境的条件”：
 
-1. CLI 在明确范围内采集对象和变更材料。
+1. 优先使用已有评审包；需要在线采集时，由 CLI 在明确范围内读取对象和变更材料。
 2. Skill 引导 Agent 核对源码、依赖、需求与测试证据。
 3. Agent 区分已观察事实、风险假设和证据缺口，生成可审阅报告。
 4. 人工作出审批决定；风险报告不会自动授权发布。
 
 这是一条工作流示意，不是实际系统运行记录。材料不足时必须明确 `EVIDENCE_GAP`；
-低证据水平不能给出通过结论。
+证据薄弱（`LOW`）时必须给出 `NO_GO`；无法确定评审范围（`UNKNOWN`）时返回
+`NEED_MORE_EVIDENCE`，不开展逐维度审查。
 
 ## 进一步阅读
 

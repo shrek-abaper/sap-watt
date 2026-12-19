@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Contract self-consistency check (CI): SKILL.md vs. the implementation.
+"""Contract self-consistency check (CI): Skill references vs. the implementation.
 
 Verifies four invariants:
 
-1. Every error code in SKILL.md is exactly lib.errors.ALL_CODES.
-2. Every command in the SKILL.md index is a command actually registered
+1. Every error code in output-contract.md is exactly lib.errors.ALL_CODES.
+2. Every command in command-index.md is a command actually registered
    with Click, and vice versa.
-3. The kinds in the SKILL.md contract table match the implemented parsers.
+3. The kinds in the output contract table match the implemented parsers.
 4. The kind declared per command in the index matches the kind its handler
    returns (static analysis; no HTTP).
 
@@ -52,8 +52,13 @@ def check(label: str, expected, actual):
 
 # --------------------------------- 1. codes --------------------------------
 
-skill = SKILL.read_text(encoding="utf-8")
-code_section = section(skill, "## Error codes and exit tiers")
+skill_text = SKILL.read_text(encoding="utf-8")
+for filename in ("command-index.md", "output-contract.md"):
+    if f"](references/{filename})" not in skill_text:
+        failures.append(f"[docs-layout] SKILL.md must link directly to {filename}")
+refs = SKILL.parent / "references"
+contract = (refs / "output-contract.md").read_text(encoding="utf-8")
+code_section = section(contract, "## Error codes and exit tiers")
 skill_codes = set(re.findall(r"`([A-Z][A-Z_]{3,})`", code_section))
 check("error-codes", skill_codes, errors.ALL_CODES)
 
@@ -74,7 +79,7 @@ for name, cmd in cli_mod.cli.commands.items():
     else:
         registered.add(name)
 
-idx = section(skill, "## Command index")
+idx = section((refs / "command-index.md").read_text(encoding="utf-8"), "## Command index")
 
 
 def cells_of(line: str) -> list[str]:
@@ -118,7 +123,7 @@ check("commands", index_commands, registered)
 
 # --------------------------------- 3. kinds ---------------------------------
 
-kind_section = section(skill, "## Output contract")
+kind_section = section(contract, "## Output contract")
 skill_kinds = set(re.findall(
     r"^\| `([a-z]+)` \|",
     kind_section, re.MULTILINE))
@@ -296,7 +301,6 @@ for md in SKILL_ROOT.rglob("*.md"):
             failures.append(f"[docs-layout] broken link in "
                             f"{md.relative_to(ROOT)}: {target}")
 
-skill_text = SKILL.read_text(encoding="utf-8")
 if re.search(r"docs/[A-Za-z0-9_.-]+\.md", skill_text):
     failures.append("[docs-layout] SKILL.md must not link into docs/ "
                     "(operational contract is one hop; move the behavior "
@@ -355,8 +359,8 @@ n_kinds = len(parser_modules)
 n_output_kinds = len(implemented)
 n_declarations = len(declared)
 
-if f"All {n_codes} codes" not in skill_text:
-    failures.append(f"[cross-docs] SKILL.md missing canonical 'All {n_codes} codes'")
+if f"All {n_codes} codes" not in code_section:
+    failures.append(f"[cross-docs] output-contract.md missing canonical 'All {n_codes} codes'")
 m = re.search(r"(\d+) Click commands, (\d+) parser modules, (\d+) error codes",
               handoff_text)
 if not m or tuple(map(int, m.groups())) != (n_commands, n_kinds, n_codes):
@@ -372,9 +376,9 @@ if not m or tuple(map(int, m.groups())) != (
                     f"'{n_codes} codes / {n_commands} commands / {n_output_kinds} "
                     f"kinds / {n_declarations} command→kind declarations'")
 
-# Exit-tier table in SKILL.md: every code appears exactly once and the
+# Exit-tier table in output-contract.md: every code appears exactly once and the
 # tier-1 row lists precisely the codes EXIT_CODE_MAP maps to 1.
-tier_section = _section(skill_text, "## Error codes and exit tiers")
+tier_section = _section(contract, "## Error codes and exit tiers")
 tier_codes = set()
 tier1 = set()
 for line in tier_section.splitlines():

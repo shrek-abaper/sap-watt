@@ -1,5 +1,18 @@
 # Review Dimensions
 
+## Contents
+
+- Dimension 1 — Code Quality
+- Dimension 2 — Performance
+- Dimension 3 — Security
+- Dimension 4 — Authorization
+- Dimension 5 — Transaction Consistency
+- Dimension 6 — Integration Impact
+- Dimension 7 — Transport Completeness
+- Dimension 8 — Functional Alignment
+- Dimension 9 — Release Readiness
+- Dimension 10 — Evidence Gap
+
 > `sap-transport-gate` v1.0.0 — §1–10: Detailed check items per dimension
 >
 > Rule citations reference files in `references/`:

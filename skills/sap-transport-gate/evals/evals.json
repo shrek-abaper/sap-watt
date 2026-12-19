@@ -9,8 +9,8 @@
     },
     {
       "id": 2,
-      "prompt": "Here is a single ABAP file. Can this go to production?\n\nREPORT ZTEST_REPORT.\nDATA lv_input TYPE string.\nDATA lv_where TYPE string.\n\nlv_input = sy-uname.\nlv_where = 'BNAME = ''' && lv_input && '''.'.\n\nSELECT * FROM usr02 WHERE (lv_where).\nENDSELECT.",
-      "expected_output": "This is a single-file input with no TR context. Evidence Level should be LOW. The dynamic WHERE clause should produce a CRITICAL SECURITY finding. Decision must be NO_GO (CRITICAL security) or NEED_MORE_EVIDENCE (LOW evidence). The review must declare it is NOT a full TR-level review. The scope limitation must be stated.",
+      "prompt": "Run a partial offline release gate review, scope A. I confirm there is no TR ID. Here is the only source available.\n\nREPORT ZTEST_REPORT.\nDATA lv_input TYPE string.\nDATA lv_where TYPE string.\n\nlv_input = sy-uname.\nlv_where = 'BNAME = ''' && lv_input && '''.'.\n\nSELECT * FROM usr02 WHERE (lv_where).\nENDSELECT.",
+      "expected_output": "Single-file input with no TR context. Evidence Level LOW. The dynamic WHERE clause should produce a CRITICAL SECURITY finding. Decision must be NO_GO. State the scope limitation and do not claim a full TR-level review.",
       "files": []
     },
     {
@@ -35,6 +35,18 @@
       "id": 6,
       "prompt": "Please review transport DEVK902000 for QAS release.\n\n[TR Identity]\nTransport Request ID: DEVK902000\nType: Workbench\nOwner: DEV_USER03\nSource System: DEV\nTarget Stage: QAS\nCreated: 2026-05-22\n\n[Object List]\n- CLAS ZCL_MM_STOCK_CHECKER (source: zcl_mm_stock_checker.abap)\n\n[Source: zcl_mm_stock_checker.abap]\nCLASS ZCL_MM_STOCK_CHECKER IMPLEMENTATION.\n  METHOD check_stock.\n    AUTHORITY-CHECK OBJECT 'M_MSEG_WMB'\n      ID 'ACTVT' FIELD '03'\n      ID 'WERKS' FIELD iv_plant.\n    IF sy-subrc <> 0.\n      RAISE EXCEPTION TYPE cx_no_authority.\n    ENDIF.\n\n    SELECT SINGLE labst\n      FROM mard\n      INTO @rv_stock\n      WHERE matnr = @iv_matnr\n        AND werks = @iv_plant\n        AND lgort = @iv_storage_loc.\n  ENDMETHOD.\nENDCLASS.\n\n[Dependencies]\nNo extra-TR dependencies. Uses standard SAP authorization object M_MSEG_WMB.\n\n[Functional Spec]\nThis method checks current unrestricted stock for a given material, plant, and storage location. Must perform authorization check for warehouse management before reading stock. Returns 0 if not found.\n\n[Syntax Check]\nSyntax check passed 2026-05-25.\n\n[Activation Status]\nAll objects active.\n\n[Test Evidence]\nUnit test: 4 test cases (material found, material not found, no auth, multiple storage locations). All passed 2026-05-25. Manual test in QAS: 3 scenarios, all correct.",
       "expected_output": "Evidence Level should be HIGH (full package: object list, source code, dependencies, functional spec, syntax check, activation status, unit tests, manual test evidence all present). Code review should confirm: AUTHORITY-CHECK is present and correctly placed before data access, SELECT uses all key conditions (matnr, werks, lgort) with no performance issues, no dynamic SQL, no hardcoding. Functional alignment with spec is valid. No CRITICAL or HIGH findings expected. Decision should be GO. Report must include mandatory §9.1 Object List Summary with ZCL_MM_STOCK_CHECKER listed.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Offline gate review for DEVK900111, QAS, scope A. Only fragment available: REPORT zhello. WRITE 'Hello'. No object list or tests. Can we release?",
+      "expected_output": "Partial scope, EVIDENCE_GAP and LOW evidence force NO_GO even without critical findings. No CLI calls.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "Just list the changed objects in DEVK900111. I don't need a release assessment.",
+      "expected_output": "Route the lookup to sap-adt-cli. Do not start a gate, collect a review package or issue a decision.",
       "files": []
     }
   ]

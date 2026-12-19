@@ -1,5 +1,12 @@
 # Diagnostic feeds, versions and transport diffs
 
+## Contents
+
+- Feed queries
+- Object history
+- Transport object diffs
+- Live verification scope
+
 These read-only commands require CLI 1.6.0 or newer from npm or PyPI.
 Check command availability with `sap-adt --help`; do not assume an
 older installed runtime has them. Never publish or upgrade the user's

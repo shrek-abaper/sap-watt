@@ -1,5 +1,26 @@
 # SAP ADT REST API — Quick Reference
 
+## Contents
+
+- Source development and RAP (CLI 1.6.4+)
+- Diagnostic feeds and historical comparisons (read-only)
+- Write-side rule: 2xx means "accepted", never "completed"
+- Authentication
+- Verified protocol facts — S/4HANA 2021 / SAP_BASIS 7.56
+- Source Code Endpoints (Read)
+- Write Source — Lock / PUT / Unlock (verified 2026-09-16, Basis 7.56)
+- Activation (verified 2026-09-16, Basis 7.56)
+- Syntax Check (legacy — see verified facts #2)
+- Where-Used (legacy — see verified facts #5)
+- Open SQL Data Preview (legacy GET — see verified facts #4)
+- Search
+- Package Contents
+- Transaction Properties
+- Transport Requests
+- SICF Service Activation
+- Common HTTP Status Codes
+- Required Authorizations
+
 SAP ABAP Development Tools (ADT) exposes a REST API under `/sap/bc/adt/`.
 Authentication is HTTP Basic Auth with the `X-SAP-Client` header for client selection.
 

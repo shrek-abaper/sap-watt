@@ -34,7 +34,7 @@
 | **证据优先** | AI 不从不充分的证据中推断结论，每个发现必须追溯到真实代码、元数据或材料 |
 | **AI 不登录 SAP** | AI 侧不持有、不请求凭证；在线模式下 CLI 工具以只读方式调用 SAP ADT 接口，不执行传输操作；AI 仅消费 CLI 采集的证据 |
 | **单文件 ≠ TR 审查** | 提供单个 ABAP 文件不构成传输请求级别的发布门禁 |
-| **LOW 证据不出 GO** | 证据级别为 `LOW` 时，决策只能是 `NEED_MORE_EVIDENCE` 或 `NO_GO` |
+| **LOW 证据阻止发布** | 证据级别为 `LOW` 时，即使没有严重发现，决策也必须是 `NO_GO` |
 | **不捏造测试结果** | 未读对象不假设为安全；缺失测试证据必须声明 |
 
 ---
@@ -60,7 +60,7 @@
 
 ```
 证据级别 UNKNOWN              → NEED_MORE_EVIDENCE（仅此）
-证据级别 LOW                  → NEED_MORE_EVIDENCE 或 NO_GO
+证据级别 LOW                  → NO_GO
 CRITICAL 安全/权限/事务风险   → NO_GO
 任意维度 CRITICAL 风险        → NO_GO
 HIGH 安全或权限风险           → NO_GO（视同 CRITICAL）

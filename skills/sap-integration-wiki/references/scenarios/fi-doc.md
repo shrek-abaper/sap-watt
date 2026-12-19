@@ -1,5 +1,15 @@
 # FI: Financial Document Integration
 
+## Contents
+
+- Table of Contents
+- Scenario Overview
+- 1. Post FI Document via BAPI_ACC_DOCUMENT_POST
+- 2. Read FI Documents via OData
+- 3. Read GL Posting Detail via RFC
+- 4. Important Limitations and Recommendations
+- 5. Common Pitfalls
+
 ## Table of Contents
 
 1. [Scenario Overview](#scenario-overview)

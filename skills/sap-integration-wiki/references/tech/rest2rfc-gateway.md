@@ -1,5 +1,18 @@
 # Dynamic REST2RFC Gateway Reference
 
+## Contents
+
+- Table of Contents
+- 1. Overview
+- 2. When to Use It
+- 3. Prerequisites and SAP-Side Setup
+- 4. HTTP and JSON Contract
+- 5. Transaction Boundaries
+- 6. Security and Operations
+- 7. Known Limitations
+- 8. Metadata Helper
+- 9. Public Project References
+
 ## Table of Contents
 
 1. [Overview](#1-overview)

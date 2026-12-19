@@ -52,7 +52,7 @@ diagnosis packages, transport analysis, single-table/view configuration diffs,
 syntax/ATC/abaplint evidence gates, local Git/TR mappings and requirement delivery
 packages. All commands support explicit JSON; human-readable output remains.
 See the [atomic executor guide](references/executor.md) and
-[complete command index](SKILL.md#command-index).
+[complete command index](references/command-index.md).
 
 Coverage and abaplint are explicitly bound supplied reports, not attested native
 measurements. Git exports existing repository files, not invented SAP abapGit
@@ -457,21 +457,18 @@ In transaction `SICF`, activate the following service paths:
 
 ## Output contract
 
-All read commands emit the JSON envelope documented in **SKILL.md**
-(`ok`/`format_version`/`command`/`object`/`kind`/`data`/`meta`); source
-commands default to plain ABAP text and every kind defaults to JSON. Kinds:
-`source`, `fields`, `objects`, `rows`, `records`, `findings`, `scalar`,
-`capabilities`, `feeds`, `versions`, `diff`.
+All read commands emit the JSON envelope documented in the [output contract](references/output-contract.md)
+(`ok`/`format_version`/`command`/`object`/`kind`/`data`/`meta`) in JSON mode.
+Source commands default to plain ABAP text.
 `-f/--format json|text|xml` (`SAP_ADT_FORMAT`) selects the format; `xml`
 returns the raw ADT payload. Empty results are `ok:true,row_count:0,exit 0`.
 Partial history/transport diffs instead return `meta.partial:true` and
 `data.evidence_gaps` with exit 1, even if `ok:true`. Aggregated history and
 computed diffs do not provide raw XML.
 
-Errors are JSON envelopes on **stderr** with exit tiers 1 (retryable),
-2 (config/credentials), 3 (safety-policy refusal — no retry), 4 (not found);
-`status`/`profile`/`credentials` remain human-readable text. See SKILL.md for
-all 16 error codes.
+See the [error codes and exit tiers](references/output-contract.md#error-codes-and-exit-tiers)
+before retrying. A nonzero exit can mean an operation was accepted but its
+outcome could not be verified. Never automatically replay a mutation.
 
 ---
 

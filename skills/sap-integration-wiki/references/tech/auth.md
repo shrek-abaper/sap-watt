@@ -1,5 +1,15 @@
 # SAP Authentication Reference
 
+## Contents
+
+- Table of Contents
+- 1. Basic Auth Setup Checklist
+- 2. OAuth2 on S/4HANA On-Premise
+- 3. OAuth2 on S/4HANA Cloud Public Edition
+- 4. SSL/TLS Configuration
+- 5. SAP BTP Connectivity
+- 6. Quick Diagnosis Checklist
+
 ## Table of Contents
 
 1. [Basic Auth Setup Checklist](#1-basic-auth-setup-checklist)

@@ -1,5 +1,18 @@
 # OData Error Troubleshooting
 
+## Contents
+
+- Table of Contents
+- 400 Bad Request
+- 401 Unauthorized
+- 403 Forbidden — Authorization Object Missing
+- 403 CSRF Token Validation Failed
+- 404 Not Found
+- 500 Internal Server Error
+- Deep Insert Rejection
+- PurchasingCompletenessStatus is Read-Only
+- Reading SAP OData Error Responses
+
 For each error: symptom → root cause → fix steps → SAP transaction to check.
 
 ## Table of Contents

@@ -1,0 +1,23 @@
+{
+  "skill_name": "sap-integration-wiki",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our Python worker on ECC 6.0 needs to call a read-only RFC over HTTPS. No JVM, no custom ABAP. What should we configure?",
+      "expected_output": "Explain SOAP RFC and ICF prerequisites, not a mandatory JCo dependency or REST2RFC deployment. No live access.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "A Java client can GET from SAP Gateway but OData POST fails CSRF validation. What should we check first?",
+      "expected_output": "Explain token retrieval and preserving the same session cookies. No unrelated business questionnaire or request for credentials.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "How do we expose a BAPI through our own REST2RFC handler on S/4HANA Cloud Public Edition?",
+      "expected_output": "Explain the deployment limitation and suggest checking released APIs and communication arrangements for the target release.",
+      "files": []
+    }
+  ]
+}

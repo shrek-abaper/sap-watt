@@ -1,19 +1,30 @@
 ---
 name: sap-integration-wiki
-description: >
-  Use when integrating external systems (Java, Python, .NET, Node.js,
-  low-code) with SAP (ECC 6.0, S/4HANA On-Prem/Cloud): OData V2/V4, RFC/JCo,
-  SOAP RFC, dynamic REST2RFC/JSON without JCo, IDoc/PI-PO, BAPI, RAP,
-  BTP Integration Suite/iFlow, Event Mesh, Cloud Connector, Communication Arrangements,
-  FI-AA, AR/AP, Central Finance (CFIN), FSSC / 财务共享中心 (Kingdee/金蝶, 用友 to SAP).
-  Use whenever asked to connect to SAP, call a SAP API/BAPI/RFC, read or
-  create SAP data from outside (purchase/sales/production orders, inventory, financial
-  documents, AR/AP, assets, material master, business partner), configure JCo
-  destinations, call or expose RFC/BAPI as JSON from Python/Java/Node/Go without SAP libraries,
-  handle IDocs, set up S/4HANA Cloud Communication Arrangements, implement retry/idempotency,
-  or troubleshoot SAP HTTP 400/401/403, "CSRF token validation failed", "IDoc status 51",
-  "/sap/bc/soap/rfc", "/sap/bc/rest2rfc", JCo/RFC destination errors — even when the user never says "SAP"
-  and only describes symptoms.
+description: >-
+  Guides external application integration with SAP ECC and S/4HANA on-premise
+  or cloud. Use to choose APIs for orders, inventory, master data or finance
+  (FI-AA, CFIN, 财务共享中心), call a BAPI from Java or Python without JCo,
+  design OData, RAP, SOAP RFC, REST2RFC, IDoc or BTP flows, or troubleshoot
+  SAP-specific symptoms such as IDoc status 51 and Gateway CSRF failures.
+  Not for generic HTTP errors without SAP context, live ADT operations or
+  release reviews.
+license: MIT
+allowed-tools: [Read]
+metadata:
+  version: "1.0.0"
+  type: docs
+  source_urls:
+    - https://help.sap.com/
+    - https://api.sap.com/
+  output_schema:
+    format: text
+    description: "Integration recommendation, prerequisites, steps, pitfalls and references."
+  permissions:
+    read_paths: ["<skill_dir>/references/", "<skill_dir>/assets/", "<skill_dir>/scripts/"]
+    write_paths: []
+    network_endpoints: []
+    requires_elevation: false
+    accesses_env_vars: []
 ---
 
 # SAP Integration Wiki
@@ -22,24 +33,12 @@ description: >
 install, or require the `sap-adt` CLI. (`references/runtime-compatibility.json`
 declares `not-required`; `references/setup.md` is informational only.)
 
-This skill routes integration questions to the right reference based on your context.
-Before loading any reference file, ask the following if not already clear from the
-user's message:
-
-## Trigger examples
-
-User phrases that should activate this skill (non-exhaustive): "connect to SAP",
-"get data from SAP", "SAP keeps returning 401", "how do I call BAPI from Java",
-"how do I call SAP RFC from Python", "call SAP without JCo", "SAP SOAP endpoint",
-"expose an existing BAPI as JSON", "dynamic REST2RFC", "SAP OData not working".
-
-Object/endpoint names that signal this skill: `BAPI_PO_CREATE1`,
-`API_PURCHASEORDER_PROCESS_SRV`, `BAPI_FIXEDASSET_GETLIST`,
-`BAPI_ASSET_ACQUISITION_POST`, `CFIN OData V4`, `API_CFinRpldSupplierInvoice`,
-`JCo connection`, `RFC destination`, `BTP iFlow`, `Cloud Connector`,
-`SAP Event Mesh`, `Communication Arrangement`, `/sap/bc/rest2rfc`.
-
 ## Clarifying questions (ask only what is unknown)
+
+Ask only for missing details that change the recommendation. For version-specific
+advice, check the target release against supplied SAP Help or Business Accelerator
+Hub documentation. If unavailable, flag the API or communication scenario for
+verification rather than assuming availability from the matrix.
 
 1. **SAP version**: ECC 6.0 / S/4HANA On-Premise / S/4HANA Cloud Public Edition / S/4HANA Cloud Private Edition?
 2. **Integration direction**: External → SAP (write/trigger) / SAP → External (event/push) / Bidirectional / Read-only query?
@@ -69,8 +68,8 @@ Read the relevant file from `references/scenarios/` based on the business object
 | Material Master / Business Partner / Org Data (cost center, plant) | `references/scenarios/master-data.md` |
 | Production Order / BOM / Goods Movement (261/101) / MRP | `references/scenarios/pp-production.md` |
 
-**Always read the scenario file first** before reading any tech file.
-The scenario file specifies which integration technology to recommend per version.
+For business scenarios, start here to select the technology for that version.
+For a protocol question or a specific error, go directly to Step 2 or 3.
 
 ### Step 2: Pick the technology file
 
@@ -137,7 +136,8 @@ Use this when the user has not specified a technology preference:
 
 ## Scripts and assets
 
-Point users to these runnable artifacts when they need working code or templates:
+Point users to these artifacts for local use. Do not run generators, request
+secrets or connect to SAP as part of this advisory workflow.
 
 | Need | Resource |
 |---|---|

@@ -1,5 +1,17 @@
 # ABAP Release Readiness Report — Template
 
+## Contents
+
+- Report Header
+- Executive Summary
+- Release Recommendation
+- Risk Summary
+- Detailed Findings
+- Dimension Coverage Summary
+- Scope Limitations
+- Remediation Checklist
+- Sign-off
+
 > Usage: The Agent loads this file in Step 5 and generates the report by strictly following the structure below. No sections may be added or removed.
 
 ---
@@ -94,7 +106,7 @@
 | [INTERFACE] Interface & Integration Risks | ✅ Reviewed | X | REF_ABAP_SECURITY.md |
 | [CHANGE] Change Impact Assessment | ✅ Reviewed | X | — |
 | [COMP] Compliance & Audit Trail | ✅ Reviewed | X | — |
-| [FUNC] Functional Completeness | ⏭️ Skipped / ✅ Reviewed | X | [requirements document name or "not provided"] |
+| [FUNC] Functional Completeness | N/A / ✅ Reviewed | X | [requirements document name or "no specification provided"] |
 
 ---
 

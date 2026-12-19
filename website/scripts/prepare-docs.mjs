@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { documents, docsRoot, extractSection, repository, root } from './docs.mjs';
+import { documents, docsRoot, repository, root } from './docs.mjs';
 
 const project = await readFile(path.join(root, 'pyproject.toml'), 'utf8');
 const cliVersion = project.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
@@ -11,18 +11,9 @@ await writeFile(
   JSON.stringify({ cliVersion }) + '\n',
 );
 
-for (const [route, source, title, section] of documents) {
-  let body = await readFile(path.join(root, source), 'utf8');
-  if (section === 'contracts') {
-    const beforeCommands = body.slice(0, body.indexOf('\n## Command index'));
-    const match = beforeCommands.match(/^## .*(?:[Oo]utput|[Rr]esponse).*$/m);
-    if (!match) throw new Error('Missing output contract heading');
-    body = beforeCommands.slice(match.index);
-  } else if (section) {
-    body = extractSection(body, section);
-  } else {
-    body = body.replace(/^# [^\n]+\n/, '');
-  }
+for (const [route, source, title] of documents) {
+  const markdown = await readFile(path.join(root, source), 'utf8');
+  const body = markdown.replace(/^# [^\n]+\n/, '');
   const output = path.join(docsRoot, `${route}.md`);
   const editUrl = `${repository}/edit/main/${source}`;
   const frontmatter = [

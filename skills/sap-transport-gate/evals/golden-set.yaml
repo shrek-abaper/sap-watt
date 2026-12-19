@@ -15,7 +15,7 @@ pairs:
       allowed. MEDIUM means key evidence is largely present but some items are missing
       (e.g., no test evidence) — at best CONDITIONAL_GO. LOW means only source fragments,
       incomplete object list, or missing release-critical evidence — GO and CONDITIONAL_GO
-      are forbidden; the decision must be NEED_MORE_EVIDENCE or NO_GO. UNKNOWN means input
+      are forbidden; the decision must be NO_GO. UNKNOWN means input
       materials are unstructured or scope cannot be determined — always NEED_MORE_EVIDENCE,
       no dimensional review proceeds.
 
@@ -26,10 +26,9 @@ pairs:
       GO: no blocking findings, evidence sufficient, safe to proceed.
       CONDITIONAL_GO: risk exists but is mitigable before release (Evidence Level must be
       MEDIUM or higher). NO_GO: serious risk present, do not release — triggered by any
-      CRITICAL finding or Evidence Level LOW with severe unmitigated HIGH risk.
+      CRITICAL finding, Evidence Level LOW or severe unmitigated HIGH risk.
       NEED_MORE_EVIDENCE: insufficient evidence for a reliable judgment — always applies
-      when Evidence Level is UNKNOWN, and when Evidence Level is LOW it also applies unless
-      there is a clear NO_GO-level risk. Decision priority (highest wins): NO_GO →
+      when Evidence Level is UNKNOWN. Decision priority (highest wins): NO_GO →
       NEED_MORE_EVIDENCE → CONDITIONAL_GO → GO.
 
   - id: 3
@@ -79,7 +78,8 @@ pairs:
       DEVK900123, ECDK943668, NPLK000045. When no TR ID is found in the input, the skill
       asks the user to provide one before proceeding. If the user confirms no TR ID
       exists, scope is declared as "Partial / No TR Identity", Evidence Level is capped
-      at LOW, and the skill proceeds only to produce a NEED_MORE_EVIDENCE report.
+      at LOW. Reviewable fragments yield NO_GO; indeterminate scope is UNKNOWN
+      and yields NEED_MORE_EVIDENCE.
 
   - id: 7
     question: >
@@ -91,6 +91,6 @@ pairs:
       Offline Local Mode: user provides only partial materials such as source files
       without a manifest or full TR context. Evidence Level is typically LOW to MEDIUM.
       Online Transport Mode: user provides a TR ID and SAP credentials are available;
-      the skill guides the user to run `sap-adt transport collect <TR_ID>` to export a
+      the skill uses `transport collect` via compatible sap-watt or sap-adt to export a
       structured package, which is then reviewed as Offline Package Mode. The AI never
       logs in to SAP directly in any mode.

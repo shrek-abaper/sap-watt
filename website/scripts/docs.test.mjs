@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractSection, repository, repositoryUrl } from './docs.mjs';
+import { documents, repository, repositoryUrl } from './docs.mjs';
 
 test('repository documentation links retain the website base and anchors', () => {
   assert.equal(
@@ -25,12 +25,23 @@ test('non-site resources resolve to their original repository locations', () => 
   assert.equal(repositoryUrl('#principles', 'docs/design-principles.md'), '#principles');
 });
 
-test('extracted command sections do not leave dangling same-page links', () => {
+test('CLI reference files have one canonical route and no workflow duplicates', () => {
+  for (const [name, route] of [['command-index', 'commands'], ['output-contract', 'contracts']]) {
+    const source = `skills/sap-adt-cli/references/${name}.md`;
+    assert.deepEqual(documents.filter(([, file]) => file === source).map(([slug]) => slug),
+      [`reference/${route}`]);
+    assert.equal(repositoryUrl(`${name}.md#section`, 'skills/sap-adt-cli/references/execution.md'),
+      `/sap-watt/reference/${route}/#section`);
+  }
+});
+
+test('legacy CLI section links resolve to the dedicated pages', () => {
   assert.equal(repositoryUrl('#command-index', 'skills/sap-adt-cli/SKILL.md'),
-    `${repository}/blob/main/skills/sap-adt-cli/SKILL.md#command-index`);
+    '/sap-watt/reference/commands/');
   assert.equal(repositoryUrl('../SKILL.md#command-index', 'skills/sap-adt-cli/references/execution.md'),
     '/sap-watt/reference/commands/');
-  assert.equal(extractSection('# Title\n## Command index\ncommands\n### Nested\nmore\n## Next\nother', 'Command index'),
-    'commands\n### Nested\nmore');
-  assert.throws(() => extractSection('## Other\ntext', 'Command index'), /Missing section/);
+  for (const anchor of ['output-contract', 'error-codes-and-exit-tiers']) {
+    assert.equal(repositoryUrl(`../SKILL.md#${anchor}`, 'skills/sap-adt-cli/references/execution.md'),
+      `/sap-watt/reference/contracts/#${anchor}`);
+  }
 });

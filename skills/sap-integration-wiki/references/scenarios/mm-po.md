@@ -1,5 +1,16 @@
 # MM: Purchase Order Integration
 
+## Contents
+
+- Table of Contents
+- Scenario Overview
+- 1. Create PO from External System
+- 2. Read PO Status and Line Items
+- 3. Update PO Quantity or Price
+- 4. Receive PO Acknowledgement from Supplier
+- 5. Send PO to Supplier System
+- Technology Recommendation Summary
+
 ## Table of Contents
 
 1. [Scenario Overview](#scenario-overview)

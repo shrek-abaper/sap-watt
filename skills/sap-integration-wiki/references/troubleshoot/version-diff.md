@@ -1,5 +1,15 @@
 # SAP Version Differences Reference
 
+## Contents
+
+- Table of Contents
+- 1. Version Capability Matrix
+- 2. API_PURCHASEORDER_PROCESS_SRV Deprecation Timeline
+- 3. Migration Path: OData V2 → V4 for PO API
+- 4. S/4HANA Cloud Public vs On-Premise Differences
+- 5. Known V4 On-Premise Gaps (as of 2024)
+- 6. Recommended Approach by Version and Scenario
+
 ## Table of Contents
 
 1. [Version Capability Matrix](#1-version-capability-matrix)

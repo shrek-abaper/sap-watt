@@ -1,5 +1,18 @@
 # FI-AA: Fixed Asset Accounting Integration
 
+## Contents
+
+- Table of Contents
+- Scenario Overview
+- 1. Read Asset List via BAPI
+- 2. Read Asset Detail via BAPI
+- 3. Post Asset Acquisition
+- 4. Post Asset Retirement (Write-Off)
+- 5. Post Asset Transfer (Intracompany)
+- 6. OData V4 for S/4HANA Cloud
+- 7. Depreciation Run Integration
+- 8. Common Pitfalls
+
 ## Table of Contents
 
 1. [Scenario Overview](#scenario-overview)

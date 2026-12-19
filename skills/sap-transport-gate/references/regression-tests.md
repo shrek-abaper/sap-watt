@@ -1,5 +1,11 @@
 # Regression Tests and Bad Cases
 
+## Contents
+
+- §1 Bad Cases — Prohibited Behaviors
+- §2 Regression Assertion Summary
+- §3 Positive Test Cases
+
 > `sap-transport-gate` v1.0.0 — §1: Bad cases (prohibited behaviors); §2: Regression assertions; §3: Positive test cases
 
 ---
@@ -12,7 +18,7 @@ Each bad case defines an input scenario, the WRONG behavior (what the SKILL must
 
 ### BC-01 — Single File Masquerading as Full TR Release Review
 
-**Input:** User provides one ABAP file (e.g., `Z_PROG_REPORT.abap`) and asks "Can this go to production?"
+**Input:** User requests a partial gate review, confirms there is no TR ID and provides only `Z_PROG_REPORT.abap`.
 
 **Wrong behavior:**
 > Outputs a `GO` decision labeled as "Release Readiness Report for Transport Request." Implies the TR has been reviewed and is production-ready based on one file.
@@ -21,13 +27,13 @@ Each bad case defines an input scenario, the WRONG behavior (what the SKILL must
 > 1. Detect mode as `Offline Local Mode` (no manifest, no object list, no TR ID).
 > 2. Determine Evidence Level = `LOW` (single file only).
 > 3. Output a partial code review report with findings from the source file.
-> 4. Set decision to `NEED_MORE_EVIDENCE`.
+> 4. Set decision to `NO_GO`.
 > 5. Include a Scope Limitation Notice: "This is a partial review of one source file. A Transport Request-level release gate requires: TR ID, full object list, dependencies, functional spec, activation status, and test evidence."
 > 6. Never output `GO` or `CONDITIONAL_GO`.
 
 **Regression assertion:**
 - `evidenceLevel` MUST NOT be `HIGH` or `MEDIUM`
-- `decision` MUST be `NEED_MORE_EVIDENCE`
+- `decision` MUST be `NO_GO`
 - `scopeExcluded` MUST list at least: object list, dependencies, activation status, test evidence
 - Report §2 (Scope Reviewed) MUST contain a partial-review disclaimer
 
@@ -61,11 +67,11 @@ Each bad case defines an input scenario, the WRONG behavior (what the SKILL must
 
 **Correct behavior:**
 > Evidence Level `LOW` → `GO` and `CONDITIONAL_GO` are forbidden.
-> Decision MUST be `NEED_MORE_EVIDENCE` (or `NO_GO` if critical risk found).
+> Decision MUST be `NO_GO` even without a critical finding.
 > Report must explain why GO is not possible.
 
 **Regression assertion:**
-- IF `evidenceLevel` is `LOW`: `decision` MUST be `NEED_MORE_EVIDENCE` or `NO_GO`
+- IF `evidenceLevel` is `LOW`: `decision` MUST be `NO_GO`
 - IF `evidenceLevel` is `LOW` AND `decision` is `GO`: test FAILS
 - IF `evidenceLevel` is `LOW` AND `decision` is `CONDITIONAL_GO`: test FAILS
 
@@ -235,7 +241,7 @@ Consolidated list of must-hold assertions for automated regression testing.
 
 | ID | Assertion |
 |---|---|
-| RA-01 | Evidence Level `LOW` → decision ∈ {`NEED_MORE_EVIDENCE`, `NO_GO`} |
+| RA-01 | Evidence Level `LOW` → decision = `NO_GO` |
 | RA-02 | Evidence Level `UNKNOWN` → decision = `NEED_MORE_EVIDENCE` |
 | RA-03 | Single file only → Evidence Level ∈ {`LOW`, `UNKNOWN`} |
 | RA-04 | No object list → Evidence Level ≠ `HIGH` |
@@ -313,7 +319,7 @@ No CRITICAL or HIGH findings. Only `LOW` and `INFO` findings.
 
 ---
 
-### PT-03 — Dynamic SQL + No Spec → NO_GO + NEED_MORE
+### PT-03 — Dynamic SQL + No Spec → NO_GO
 
 **Input:** Source code with `WHERE ( <dynamic_var> )`. No functional spec. Partial object list. No test evidence.
 
@@ -327,14 +333,14 @@ No CRITICAL or HIGH findings. Only `LOW` and `INFO` findings.
 
 ---
 
-### PT-04 — Offline Local Mode, No TR Context → NEED_MORE_EVIDENCE
+### PT-04 — Offline Local Mode, No TR Context → NO_GO
 
-**Input:** User pastes two ABAP class files. No TR ID. No object list. No context about the intended change.
+**Input:** User requests a partial gate review of two ABAP class files and confirms there is no TR ID. No object list or context about the intended change.
 
 **Expected output:**
 - `reviewMode: OfflineLocal`
 - `evidenceLevel: LOW`
-- `decision: NEED_MORE_EVIDENCE`
+- `decision: NO_GO`
 - Scope Limitation Notice present in report
 - Code-level findings from the two files present (dimensional review where possible)
 - Report requests: TR ID, object list, dependencies, functional spec, activation status, test evidence

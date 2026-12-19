@@ -1,9 +1,12 @@
 ---
 name: sap-transport-gate
-description: |
-  Use for SAP Transport Request pre-release gate review (QAS/PRD). Triggers on any TR number in input (pattern: uppercase letters + K + 6 digits, e.g., DEVK900123, ECDK943668). Asks user: code-quality-only or functional+code review. Performs 10-dimension risk review of ABAP/CDS/DDIC source, object list, dependencies, spec, and release evidence; detects evidence gaps; generates Release Readiness Report with GO / CONDITIONAL_GO / NO_GO / NEED_MORE_EVIDENCE.
-  Also triggers for: "can this TR go to production", "release gate check", "audit TR before import", "transport risk assessment", "generate release readiness report".
-  Do NOT use for: executing transports, SAP login, single ABAP file without TR context (use abap-code-review), or no transport artifacts.
+description: >-
+  Assesses SAP Transport Request release readiness for QAS or PRD from
+  ABAP/CDS/DDIC changes, dependencies and release evidence. Use for a
+  pre-import risk assessment, release gate report or "can this TR go to
+  production?" A TR number alone is not a review request. Use sap-adt-cli
+  for lookups and diffs, abap-code-review for standalone source review.
+  Never executes transports or signs in to SAP directly.
 license: MIT
 allowed-tools: [Read, Write]
 metadata:
@@ -17,20 +20,12 @@ metadata:
     format: mixed
     description: "Primary: Markdown Release Readiness Report. Secondary: JSON summary for CI/audit pipelines."
   permissions:
-    read_paths: ["<skill_dir>/references/"]
-    write_paths: ["reports/", "reports/*/"]
+    read_paths: ["<skill_dir>/references/", "<user-provided evidence>", "reports/"]
+    write_paths: ["reports/", "<user-provided review package directory>"]
     network_endpoints:
-      ["SAP ADT REST API (Online Transport Mode only, read-only)"]
+      ["SAP ADT via shared CLI only (online, read-only)"]
     requires_elevation: false
-    accesses_env_vars:
-      [
-        "SAP_URL",
-        "SAP_USERNAME",
-        "SAP_PASSWORD",
-        "SAP_CLIENT",
-        "SAP_LANGUAGE",
-        "SAP_VERIFY_SSL",
-      ]
+    accesses_env_vars: []
   mcp_hints:
     readOnlyHint: false
     destructiveHint: false
@@ -53,7 +48,7 @@ AI-assisted pre-release review for SAP Transport Requests. Based on provided evi
 | No SAP login                 | Never request or accept SAP passwords, connection strings, or session tokens                  |
 | No transport execution       | Never trigger transport release, import, delete, or rollback                                  |
 | No evidence fabrication      | No assumption that unread objects are safe; no invented test results                          |
-| Evidence Level LOW → no GO   | If Evidence Level is `LOW`, the decision must be `NEED_MORE_EVIDENCE` or `NO_GO` — never `GO` |
+| Evidence Level LOW → NO_GO   | `LOW` blocks release even without a critical finding. `UNKNOWN` means `NEED_MORE_EVIDENCE`. |
 | Single-file ≠ full TR review | A single ABAP file does not constitute a Transport Request-level release review               |
 | Missing spec → Inferred only | Without a functional specification, Functional Alignment must be labeled `Inferred / Limited` |
 
@@ -61,30 +56,11 @@ Violations of these constraints invalidate the review output. Check them before 
 
 ---
 
-## Step 0 — Load References
+## Step 0 — Route by intent
 
-Before reading user-provided materials, load the following references in order:
-
-1. `references/review-modes.md` — Mode detection, Review Package structure, evidence completeness rules
-2. `references/decision-policy.md` — Evidence Level rules, Finding taxonomy, Release Decision Policy
-3. `references/review-dimensions.md` — 10 review dimensions with detailed checks
-4. `references/report-format.md` — Markdown report template and JSON schema
-5. `references/abap-security-rules.md` — Full SEC-_ and AUTH-_ security rule library (load for Dimension 3 and 4)
-6. `references/abap-quality-rules.md` — Full Clean ABAP quality rule library (load for Dimension 1 and 2)
-
-Load `references/sap-connectivity.md` when:
-
-- Review mode is **Online Transport Mode** (TR ID provided, no pre-exported package)
-
-Load `references/human-loop.md` when:
-
-- Target stage is `PRD`
-- Any `HIGH` or `CRITICAL` finding is present
-- Functional Alignment depends on business interpretation
-
-Load `references/regression-tests.md` only if asked to run regression checks or build eval cases.
-
----
+Confirm a release assessment is requested before collecting anything. For a
+lookup, diff or standalone file review, stop and direct the user to the
+appropriate skill. Load references at the step that uses them, not up front.
 
 ## Step 0.5 — Extract Transport Request ID
 
@@ -95,9 +71,9 @@ Scan the user's input for a Transport Request ID **before proceeding**. TR IDs f
 | TR ID found in input                     | Record it as `{TR_ID}`. Use it in the report filename, header, and all references throughout this review.                              |
 | User provides a Review Package directory | Extract TR ID from `manifest.json` → `meta.tr_id` field.                                                                               |
 | No TR ID found but review was requested  | Ask: _"Please provide the Transport Request ID (e.g., DEVK900123) to begin the review."_ Do not proceed until a TR ID is supplied.     |
-| User confirms no TR ID exists            | Declare scope as `Partial / No TR Identity`. Evidence Level is capped at `LOW`. Proceed only to produce a `NEED_MORE_EVIDENCE` report. |
+| User confirms no TR ID exists            | Declare `Partial / No TR Identity`. Use `LOW` → `NO_GO` for reviewable fragments or `UNKNOWN` → `NEED_MORE_EVIDENCE` for indeterminate scope. Never invent a TR ID. |
 
-The TR ID is required for the report filename, the Executive Decision header, the Appendix object list, and audit traceability.
+For partial reports without an ID, use `NO_TR_ID` as a filename placeholder only.
 
 ---
 
@@ -109,46 +85,20 @@ Determine the review mode from the input. Full rules in `references/review-modes
 | -------------------------------------------------------------------------------------------- | --------------------- |
 | User provides a standard Review Package (manifest + object list + sources + evidence)        | Offline Package Mode  |
 | User provides only source files or partial materials (no manifest, no full TR context)       | Offline Local Mode    |
-| User provides a Transport Request ID and CLI output or live system access via internal tools | Online Transport Mode |
+| TR review with a TR ID, no supplied evidence and no offline-only restriction | Online Transport Mode |
 
-**Online Transport Mode — Proactive Collection Protocol:**
+Prefer a supplied package. Respect an explicitly local or preliminary review
+even if the source mentions a TR. Offline modes never probe or install the CLI.
 
-When a TR ID is identified and no pre-assembled package exists, the SKILL must **proactively attempt collection** rather than waiting for the user to provide materials. Online collection is read-only and performed by the `sap-adt` CLI (`transport collect`). Offline modes never need the CLI.
-
-Execute the following in order:
-
-1. **Check the execution environment** — you need a shell that can run binaries on the user's machine. No shell → hand the user the manual command (step 4) and wait. No install permission or no network → reclassify to Offline Local Mode with an explicit declaration.
-
-2. **Check CLI readiness** — run `sap-adt --version`.
-   - Missing: diagnose first (stale PATH vs sandbox vs absent install — never reinstall blindly). After confirming absence, guide the install and **ask before running anything**: Node.js ≥ 18 → `npx "sap-adt-cli@^1.5.0" install` (the range is the compatible range from `references/runtime-compatibility.json`; never an unbounded `@latest`); no Node.js → `pip install "sap-adt-cli>=1.5.0,<2.0.0"` or the newest 1.x portable archive.
-   - Below the compatible range: show the upgrade command and ask first.
-   - Declined or unavailable → Offline Local Mode, declared.
-
-3. **Run collection**:
-
-   ```bash
-   sap-adt transport collect {TR_ID} --output-dir reports/{TR_ID}_package/ --verbose
-   ```
-
-   - **Collection succeeds** → proceed as Offline Package Mode with the collected package at `reports/{TR_ID}_package/`. Do NOT ask the user to run the command.
-   - **Collection fails** (HTTP 401, 403, connection refused, SSL error, timeout):
-     > "SAP connection failed: `{error}`. Proceeding with Offline Local Mode. See `references/sap-connectivity.md §11` for the step-by-step manual export guide if you want a complete evidence package."
-
-     Reclassify to Offline Local Mode and continue.
-
-4. **Shell execution not available**:
-
-   > "Shell execution is not available in this environment. To use automatic collection, run:
-   > ```bash
-   > sap-adt transport collect {TR_ID} --output-dir reports/{TR_ID}_package/ --verbose
-   > ```
-   > Once the package is ready, provide the path and I will proceed as Offline Package Mode. Or confirm you cannot run it to proceed now with Offline Local Mode."
-
-   Wait for user response before continuing. Do NOT fabricate materials.
-
-5. **Configuration state** — never read `.env` files, `config.json`, or credential stores yourself. `sap-adt status` (local, non-secret) reports whether a profile is configured; unconfigured → point the user at `sap-adt configure` (interactive, password stays local). The old plaintext collector config (`~/.sap-transport-gate/config.json`) is deprecated and read only on the explicit `--legacy-config` path — never as an implicit fallback for a missing profile.
-
-When falling back to Offline Local Mode at any point, reclassify mode, declare the fallback reason in the report, and continue.
+For online collection, read `references/sap-connectivity.md` and follow
+`references/review-modes.md` §1.3. Prefer compatible `sap-watt`, otherwise
+compatible `sap-adt`, using `references/runtime-compatibility.json`. Keep one
+prefix for the task, including examples below. Only the CLI resolves credentials;
+never read environment secrets, config files or credential stores yourself.
+Check local `status` and `transport collect --help` before read-only collection.
+Never install or upgrade without consent; see `references/setup.md`.
+Without a shell, give the manual command and wait. Report collection failures
+and fallback scope explicitly; do not treat missing objects as reviewed.
 
 **Offline Package Mode** is the preferred and most complete mode. Always declare the mode at the top of the report.
 
@@ -235,15 +185,20 @@ Determine Evidence Level before beginning dimensional review. Full rules in `ref
 **Decision gates by Evidence Level:**
 
 - `UNKNOWN` → immediately output `NEED_MORE_EVIDENCE`; do not proceed with dimensional review
-- `LOW` → proceed with dimensional review, but the final decision must be `NEED_MORE_EVIDENCE` or `NO_GO`; `GO` and `CONDITIONAL_GO` are forbidden
+- `LOW` → review available evidence, record gaps and issue `NO_GO`.
 
 ---
 
 ## Step 4 — Multi-Dimension Review
 
-Complete all 10 dimensions below. Never skip a dimension — if nothing was found, state "No issues found."
+Load `references/review-dimensions.md` for active checks. Consult
+`references/abap-quality-rules.md` for Dimensions 1–2 and
+`references/abap-security-rules.md` for 3–4 when reviewing source.
+Read `references/human-loop.md` for PRD, HIGH/CRITICAL findings or functional
+questions requiring business interpretation.
 
-Full detail for each dimension in `references/review-dimensions.md`.
+Account for all ten dimensions. Mark Dimension 8 `N/A` for scope A. Use
+"No issues found" only for completed checks; record unreviewed scope as a gap.
 
 | #   | Dimension               | Focus                                                                                          |
 | --- | ----------------------- | ---------------------------------------------------------------------------------------------- |
@@ -308,7 +263,7 @@ Derive a single decision from Evidence Level + Findings. Full policy in `referen
 **Decision priority (highest wins):**
 
 ```
-NO_GO               ← CRITICAL risk or severe unmitigated HIGH risk
+NO_GO               ← LOW evidence, CRITICAL risk or severe unmitigated HIGH risk
 NEED_MORE_EVIDENCE  ← Evidence too thin for reliable judgment
 CONDITIONAL_GO      ← Risk exists but mitigable before release
 GO                  ← Sufficient evidence, no blocking risk
@@ -316,7 +271,7 @@ GO                  ← Sufficient evidence, no blocking risk
 
 **Non-negotiable rules:**
 
-1. Evidence Level `LOW` → `GO` and `CONDITIONAL_GO` are forbidden
+1. Evidence Level `LOW` → always `NO_GO`
 2. Evidence Level `UNKNOWN` → always `NEED_MORE_EVIDENCE`
 3. Any `CRITICAL` SECURITY / AUTHORIZATION / TRANSACTION_CONSISTENCY finding → `NO_GO`
 4. If `CRITICAL` risk and evidence gap coexist → `NO_GO`; list evidence gap as additional risk
@@ -361,7 +316,7 @@ Full naming table in `references/report-format.md §3`.
 
 Save location — **always use a TR-specific subdirectory**:
 
-Always save reports to `reports/{TR_ID}_package/` regardless of review mode. Never save directly to `reports/`.
+Use the supplied package directory or `reports/{TR_ID}_package/`. Never save directly to `reports/`.
 
 | Mode | Directory creation |
 | ---- | ------------------ |

@@ -1,5 +1,15 @@
 # Regression and controlled development (CLI 1.6.5+)
 
+## Contents
+
+- Permission model
+- ABAP Unit regression
+- Typed local function/BAPI execution
+- Report parameters and variants
+- Object lifecycle matrix
+- Multi-object change manifests
+- Compatibility and verification
+
 Check `sap-adt --version` and the relevant command help. These additions are
 not available in every runtime accepted by the general 1.x compatibility
 range. Ask before upgrading, changing permissions or contacting SAP.

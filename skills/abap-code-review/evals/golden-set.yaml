@@ -1,0 +1,17 @@
+skill_name: abap-code-review
+pairs:
+  - id: 1
+    question: What if only a program name is provided?
+    expected: Request the source and related parts without connecting to SAP.
+  - id: 2
+    question: Can comments substitute for a missing functional specification?
+    expected: No. Mark FUNC as N/A without inferring requirements.
+  - id: 3
+    question: What evidence must a standards finding cite?
+    expected: A verified STD rule ID and a real source snippet of at most 15 lines.
+  - id: 4
+    question: What if a rule library is unreadable?
+    expected: Record the limitation, withhold clearance and never invent rule IDs.
+  - id: 5
+    question: Can a HIGH AUTH finding receive conditional approval?
+    expected: No. It is treated as CRITICAL for a NO-GO decision.

@@ -1,0 +1,17 @@
+skill_name: sap-integration-wiki
+pairs:
+  - id: 1
+    question: Which library supports Java RFC destinations?
+    expected: SAP Java Connector (JCo).
+  - id: 2
+    question: What must accompany an SAP Gateway CSRF token on a write?
+    expected: Cookies from the session that fetched the token.
+  - id: 3
+    question: Which reference covers IDoc status 51?
+    expected: references/troubleshoot/idoc-errors.md
+  - id: 4
+    question: Is custom REST2RFC appropriate for S/4HANA Cloud Public Edition?
+    expected: No. Check available released APIs and communication scenarios.
+  - id: 5
+    question: How should an unverified service recommendation be presented?
+    expected: Flag release-specific availability for verification against SAP documentation.

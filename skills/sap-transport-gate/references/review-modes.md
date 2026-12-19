@@ -1,5 +1,12 @@
 # Review Modes and Review Package Specification
 
+## Contents
+
+- §1 Review Mode Detection
+- §2 Evidence Completeness Checklists
+- §3 Review Package Structure
+- §4 Mode Degradation Rules
+
 > `sap-transport-gate` v1.2.0 — §1: Mode detection; §2: Evidence checklists; §3: Review Package structure
 
 ---
@@ -64,7 +71,7 @@ The user provides partial materials only — no manifest, no structured package,
 1. Declare `Offline Local Mode` and partial-review scope.
 2. Analyze only what is provided.
 3. Do NOT output `GO` or `CONDITIONAL_GO` as a full release decision.
-4. Output `NEED_MORE_EVIDENCE` or a local risk summary.
+4. Use `NO_GO` for `LOW` evidence and `NEED_MORE_EVIDENCE` for `UNKNOWN`.
 5. List what additional materials are needed for a complete review.
 
 ---
@@ -85,10 +92,10 @@ The user provides a TR ID and has access to live system data via internal tools,
 **Mode flow:**
 1. Identify the TR ID from user input.
 2. **Proactively attempt auto-collection before asking the user for anything**:
-   - Check the CLI (`sap-adt --version`) and configuration state (`sap-adt status` — local, non-secret). Never read `.env`, `config.json`, or credential stores yourself.
+   - Check `sap-watt --version` first; if absent or incompatible check `sap-adt --version`. Use the selected compatible prefix throughout, including for `status` (local only) and `transport collect --help`. Never read `.env`, `config.json`, or credential stores yourself.
    - CLI ready and configured: run `sap-adt transport collect {TR_ID} --output-dir reports/{TR_ID}_package/ --verbose` using available shell tools.
    - If collection succeeds: treat as Offline Package Mode with the collected package.
-   - CLI missing/incompatible: follow `references/setup.md`, ask before installing, else fall back to Offline Local Mode.
+   - CLI missing/incompatible: follow `setup.md`, ask before installing, else fall back to Offline Local Mode.
    - If collection fails or credentials absent: fall back to Offline Local Mode. Inform the user of the reason and declare mode degradation in the report.
    - If shell execution is unavailable: ask the user to run the command and provide the output. Do NOT proceed with partial review until the user responds.
 3. Never ask for SAP login credentials, passwords, or connection strings.

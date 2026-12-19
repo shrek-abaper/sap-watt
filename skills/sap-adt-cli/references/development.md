@@ -1,5 +1,14 @@
 # Controlled source development and read-only RAP
 
+## Contents
+
+- Bounded source understanding (CLI 1.7.0+)
+- Class source parts
+- Candidate-source validation
+- Basic object creation
+- Read-only RAP and OData
+- Verification scope
+
 Requires CLI **1.6.4+**. Check command help first; installing/upgrading,
 changing capability flags and modifying SAP are separate approvals.
 Preserve the selected `--profile` on every call.

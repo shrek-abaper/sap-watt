@@ -1,5 +1,11 @@
 # Decision Policy
 
+## Contents
+
+- §1 Evidence Level
+- §2 Finding Schema
+- §3 Release Decision Policy
+
 > `sap-transport-gate` v1.0.0 — §1: Evidence Level; §2: Finding Schema; §3: Release Decision Policy
 
 ---
@@ -36,7 +42,7 @@ Apply in order — the first matching rule wins:
 |---|---|---|---|---|
 | `HIGH` | ✅ | ✅ | ✅ | ✅ |
 | `MEDIUM` | ❌ | ✅ | ✅ | ✅ |
-| `LOW` | ❌ | ❌ | ✅ | ✅ |
+| `LOW` | ❌ | ❌ | ✅ | ❌ |
 | `UNKNOWN` | ❌ | ❌ | ❌ | ✅ (only) |
 
 **Rule**: `GO` requires Evidence Level `HIGH` with no `CRITICAL` or unmitigated `HIGH` findings.
@@ -116,8 +122,8 @@ Findings with `Confidence: LOW` must be labeled `[Inferred]` in the report and m
 |---|---|---|
 | `GO` | No blocking findings; evidence sufficient; safe to proceed to next stage | Evidence Level `HIGH`; only `LOW` / `INFO` findings; no evidence gaps affecting readiness |
 | `CONDITIONAL_GO` | Proceed only after completing specified required actions | Evidence Level `MEDIUM`+; `MEDIUM` findings with clear mitigation paths; functional alignment requires confirmation |
-| `NO_GO` | Serious risk present; do not release | Any `CRITICAL` finding; `HIGH` SECURITY or AUTH finding; critical evidence absent combined with critical risk |
-| `NEED_MORE_EVIDENCE` | Evidence too thin for a reliable judgment | Evidence Level `LOW` or `UNKNOWN`; missing materials prevent dimensional review from being meaningful |
+| `NO_GO` | Release blocked | Evidence Level `LOW`; any `CRITICAL` finding; `HIGH` SECURITY or AUTH finding |
+| `NEED_MORE_EVIDENCE` | Cannot determine readiness | Evidence Level `UNKNOWN` or unresolved gaps under Rule 8 |
 
 ### §3.2 Decision Rules (apply in priority order)
 
@@ -136,7 +142,7 @@ All rules are mandatory. Apply them in the order listed — the first matching r
 → `NO_GO`.
 
 **Rule 5 — Evidence Level LOW:**
-→ `NEED_MORE_EVIDENCE`. (Even if no findings are CRITICAL, LOW evidence does not support a release decision.)
+→ `NO_GO`. List the missing evidence required for reassessment even if no findings are CRITICAL.
 
 **Rule 6 — Unmitigated HIGH finding (non-SECURITY/AUTH) with no clear fix path:**
 → `NO_GO`.
@@ -146,7 +152,7 @@ All rules are mandatory. Apply them in the order listed — the first matching r
 
 **Rule 8 — Evidence gaps are more severe than code findings:**
 → `NEED_MORE_EVIDENCE` takes priority over `CONDITIONAL_GO`.
-Example: no syntax check, no activation status, no test evidence → `NEED_MORE_EVIDENCE`.
+Apply only after excluding `LOW` evidence and other blocking conditions.
 
 **Rule 9 — Only MEDIUM findings, Evidence Level MEDIUM or higher:**
 → `CONDITIONAL_GO`. List all MEDIUM findings as Required Actions or confirm paths.
@@ -165,7 +171,10 @@ Highest priority
 ├── CRITICAL risk (other dimensions)
 │   └── NO_GO
 │
-├── Evidence Level LOW or UNKNOWN
+├── Evidence Level LOW
+│   └── NO_GO
+│
+├── Evidence Level UNKNOWN
 │   └── NEED_MORE_EVIDENCE
 │
 ├── Unmitigated HIGH risk (no fix path)

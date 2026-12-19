@@ -1,5 +1,11 @@
 # Explicitly authorized debugger workflow (experimental, CLI 1.6.1+)
 
+## Contents
+
+- Boundaries and readiness
+- Primitive sequence
+- Contract and failure recovery
+
 ## Boundaries and readiness
 
 Unit/Dump diagnosis does not implicitly authorize debugging. Enter this

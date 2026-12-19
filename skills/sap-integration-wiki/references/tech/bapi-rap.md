@@ -1,5 +1,15 @@
 # BAPI and RAP Integration Reference
 
+## Contents
+
+- Table of Contents
+- 1. What is a BAPI
+- 2. Key BAPIs by Domain
+- 3. RAP — RESTful Application Programming
+- 4. Decision Matrix: BAPI vs OData V2 vs OData V4/RAP
+- 5. Custom BAPI Wrapper Pattern
+- 6. BAPI Browser
+
 ## Table of Contents
 
 1. [What is a BAPI](#1-what-is-a-bapi)

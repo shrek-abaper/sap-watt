@@ -1,5 +1,22 @@
 # ABAP Security Vulnerabilities Reference
 
+## Contents
+
+- Category Overview
+- SEC-SQL: SQL Injection
+- SEC-CODE: Code Injection
+- SEC-OS: OS Command Injection
+- SEC-FILE: File Path Attack
+- SEC-RFC: RFC and Network Security
+- AUTH-MISS: Missing Authorization
+- AUTH-BYP: Authorization Bypass
+- SEC-CRED: Hardcoded Credentials
+- SEC-DATA: Sensitive Data Exposure
+- SEC-WEB: Web Layer Vulnerabilities
+- Priority Quick-Scan Matrix
+- Related CVE References
+- Tool Reference
+
 > **Sources integrated from the following authoritative channels:**
 > - SAP ABAP Keyword Documentation (`help.sap.com`, official language reference)
 > - SAP Community Blog: *How to Protect Your ABAP Code Against SQL Injection*

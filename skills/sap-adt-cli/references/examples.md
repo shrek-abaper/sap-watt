@@ -1,5 +1,21 @@
 # Usage examples
 
+## Contents
+
+- CLI updates (no SAP connection)
+- Source code
+- Dictionary
+- Discovery
+- Write & activate (allow_write + confirmation each time)
+- Where-used (read-only)
+- Open SQL via Data Preview (read-only, SELECT only)
+- Transports (read / write)
+- Diagnostic feeds (read-only)
+- Object versions and differences (read-only)
+- Transport object differences (read-only)
+- Workflows
+- SAP-side prerequisites
+
 All examples use the installed `sap-adt` command (see `setup.md` for install
 channels).
 Feed/history/diff examples require CLI 1.6.0 or newer.

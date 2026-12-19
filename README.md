@@ -97,7 +97,7 @@ For the mechanisms behind these principles, see
 | Review ABAP code before release | [`abap-code-review`](skills/abap-code-review/) | Not needed — you provide the source |
 | Assess a transport request before import | [`sap-transport-gate`](skills/sap-transport-gate/) | Not needed with a review package or source files; online collection uses the CLI |
 | Look up how to integrate SAP with Java, Python, .NET, Node.js or BTP | [`sap-integration-wiki`](skills/sap-integration-wiki/) | Not needed |
-| Work with SAP across development, quality, diagnostics and delivery: source/DDIC/RAP, object and CDS graphs, ATC/Unit, data previews, traces/dumps, documentation, controlled writes/execution/debugging, transport checks/diffs and evidence packaging | [`sap-adt-cli`](skills/sap-adt-cli/) and [command index](skills/sap-adt-cli/SKILL.md#command-index) | Online reads require the CLI, profile and SAP permissions; writes, transport mutations, execution and debugging retain separate capability flags and fresh approval. Exact versions and evidence limits are in the command index and CHANGELOG |
+| Work with SAP across development, quality, diagnostics and delivery: source/DDIC/RAP, object and CDS graphs, ATC/Unit, data previews, traces/dumps, documentation, controlled writes/execution/debugging, transport checks/diffs and evidence packaging | [`sap-adt-cli`](skills/sap-adt-cli/) and [command index](skills/sap-adt-cli/references/command-index.md) | Online reads require the CLI, profile and SAP permissions; writes, transport mutations, execution and debugging retain separate capability flags and fresh approval. Exact versions and evidence limits are in the command index and CHANGELOG |
 
 `abap-code-review` covers 9 review dimensions and `sap-transport-gate` covers 10. The per-dimension checks, supported object types and report contracts are documented in each skill's README and `references/` files; this page does not repeat them.
 
@@ -234,7 +234,7 @@ previews, repository type metadata, ABAP Trace/SQLM/ST05/Cross Trace reads,
 `transport check` and `runtime workprocesses`. `transport check` and
 `runtime workprocesses` execute reviewed ABAP through the temporary-Class
 lifecycle and require `allow_execute`; neither releases a transport nor changes
-work-process state. See the [command index](skills/sap-adt-cli/SKILL.md#command-index)
+work-process state. See the [command index](skills/sap-adt-cli/references/command-index.md)
 and [1.6.9 verification limits](CHANGELOG.md) before treating a result as full
 certification.
 

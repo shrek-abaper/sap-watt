@@ -1,5 +1,18 @@
 # OData Integration Reference
 
+## Contents
+
+- Table of Contents
+- 1. When to Use OData
+- 2. Activating an OData Service
+- 3. CSRF Token Flow
+- 4. Deep Insert Pattern
+- 5. $filter / $expand / $select Syntax
+- 6. OData V2 vs V4 Differences
+- 7. Service URL Patterns
+- 8. HTTP Client Examples
+- 9. Known SAP OData Limitations
+
 ## Table of Contents
 
 1. [When to Use OData](#1-when-to-use-odata)

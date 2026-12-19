@@ -30,8 +30,9 @@ npm run preview
 - `scripts/prepare-docs.mjs`: generates ignored documentation pages at build
   time from existing installation guides, engineering principles and CLI
   references. Edit the original files, not these generated pages.
-- The complete CLI index and output/error contracts come from
-  `skills/sap-adt-cli/SKILL.md`. Installation requirements come from the shared
+- The CLI index and output/error contracts come from `command-index.md` and
+  `output-contract.md` in `skills/sap-adt-cli/references/`. They have dedicated
+  pages rather than workflow entries. Installation requirements come from the shared
   runtime guide and `compatibility.json`; the displayed CLI version comes from
   root `pyproject.toml`.
 - Technical reference bodies retain their original language. Chinese navigation

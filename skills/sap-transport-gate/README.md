@@ -42,7 +42,7 @@ An AI agent skill that performs structured, evidence-driven release readiness as
 | **Evidence-first** | AI never invents conclusions from insufficient evidence. Every finding must trace to real code, metadata, or material. Every gap must be declared. |
 | **No AI-side SAP login** | AI does not hold or request credentials. CLI performs read-only ADT calls only; AI consumes the collected evidence and never connects to SAP directly. |
 | **Single file ≠ TR review** | One ABAP file cannot constitute a Transport Request-level release gate. Scope is always declared. |
-| **LOW evidence → no GO** | If Evidence Level is `LOW`, decision is `NEED_MORE_EVIDENCE` or `NO_GO`. Never `GO`. |
+| **LOW evidence → NO_GO** | Thin evidence blocks release even without a critical finding. |
 | **No fabricated test results** | Unread objects are not assumed safe. Missing test evidence must be declared. |
 
 ---
@@ -68,7 +68,7 @@ An AI agent skill that performs structured, evidence-driven release readiness as
 
 ```
 Evidence Level UNKNOWN               → NEED_MORE_EVIDENCE (only)
-Evidence Level LOW                   → NEED_MORE_EVIDENCE or NO_GO
+Evidence Level LOW                   → NO_GO
 CRITICAL Security / Auth / Txn risk  → NO_GO
 CRITICAL risk (any dimension)        → NO_GO
 HIGH Security or Auth risk           → NO_GO (treated as CRITICAL)

@@ -1,5 +1,15 @@
 # MM: Inventory / Stock Integration
 
+## Contents
+
+- Table of Contents
+- Scenario Overview
+- 1. Real-Time Stock Query via OData
+- 2. Batch Stock Query via RFC BAPI
+- 3. Stock Reservation via BAPI
+- 4. Stock Type Reference
+- 5. Common Pitfalls
+
 ## Table of Contents
 
 1. [Scenario Overview](#scenario-overview)

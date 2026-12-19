@@ -1,5 +1,13 @@
 # Atomic executor and evidence packages
 
+## Contents
+
+- Target and output contract
+- Metadata, impact and comparisons
+- Unit, diagnosis and configuration
+- Quality and Git bridges
+- Requirement delivery package
+
 Requires CLI **1.6.6+**; confirm the installed version before using these commands.
 
 These additive commands keep SAP interaction deterministic. They do not embed

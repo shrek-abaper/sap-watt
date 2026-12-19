@@ -1,5 +1,12 @@
 # Controlled ABAP execution (CLI 1.6.3+)
 
+## Contents
+
+- Select an entry point
+- Authorization and confirmation
+- Local function example
+- Results and uncertain outcomes
+
 Use only after an explicit execution request. Source inspection, diagnosis,
 SQL and Unit requests do not authorize arbitrary execution.
 

@@ -1,5 +1,18 @@
 # SOAP over HTTP RFC Reference
 
+## Contents
+
+- Table of Contents
+- 1. When to Use SOAP over HTTP
+- 2. SOAP over HTTP vs Java JCo
+- 3. Prerequisites and SAP-Side Configuration
+- 4. Authentication
+- 5. Request Format
+- 6. XML Payload Examples
+- 7. Code Examples
+- 8. Response Parsing
+- 9. Known Limitations
+
 ## Table of Contents
 
 1. [When to Use SOAP over HTTP](#1-when-to-use-soap-over-http)

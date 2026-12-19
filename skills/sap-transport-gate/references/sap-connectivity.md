@@ -1,14 +1,30 @@
 # SAP ADT Connectivity Reference
 
+## Contents
+
+- 1. Prerequisites
+- 2. Credential Configuration
+- 3. SAP ADT Authentication Flow
+- 4. TR Object List Endpoint
+- 5. Source Code Fetch Endpoints
+- 6. Review Package Output Format
+- 7. CLI Usage
+- 8. Handoff to AI Review
+- 9. Troubleshooting
+- 10. Security Notes
+- 11. Local File Fallback (When SAP Access Is Unavailable)
+
 > `sap-transport-gate` v1.1.0 — Online Transport Mode: credential setup, authentication, TR extraction
 
-This file enables the **Online Transport Mode** of the SKILL. The `sap-adt` CLI (`transport collect`) implements everything described here; install/readiness steps live in `setup.md`.
+For **Online Transport Mode**, prefer compatible `sap-watt`, otherwise compatible
+`sap-adt`. Substitute the selected prefix in all examples. The shared CLI alone
+resolves credentials; configuration instructions are for the user, not the agent.
 
 ---
 
 ## 1. Prerequisites
 
-The `sap-adt` CLI only — self-contained binary (no Python) or the Python package. No dependencies are installed automatically at runtime. See `setup.md` for channels and the diagnostics matrix.
+One compatible CLI entry is sufficient. No dependencies are installed automatically at runtime. See `setup.md` for channels and the diagnostics matrix.
 
 ---
 

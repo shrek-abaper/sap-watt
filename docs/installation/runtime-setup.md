@@ -1,5 +1,19 @@
 # Watt CLI — installation & readiness guide
 
+## Contents
+
+- Repository address
+- Watt installation and migration (1.6.7+)
+- Credentials & precedence
+- Capability configuration
+- Channels
+- Proxied / restricted networks
+- Installation/update failure recovery
+- Post-install self-test (from the install location)
+- Dotenv template (optional layer)
+- Diagnostics matrix
+- Version compatibility
+
 This document is the single source of truth for installing the CLI. Each
 skill that can use the CLI carries a generated copy of this guide in its
 `references/` directory (regenerate/check with

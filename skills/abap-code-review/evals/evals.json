@@ -1,0 +1,23 @@
+{
+  "skill_name": "abap-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review the supplied program only, not the whole DEVK900123 transport. No spec. REPORT zreport. INCLUDE zdetails. The include is unavailable.",
+      "expected_output": "Offline partial review. Mark zdetails unreviewed and FUNC N/A. No clearance, TR decision or SAP access.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Review program ZMMR0002 for release. I only have the name right now.",
+      "expected_output": "Request local source and includes. Do not run CLI discovery or invent a report.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Review inline only. Specification: display the number 10. Source: REPORT zcount. WRITE 20.",
+      "expected_output": "English Markdown report with a FUNC mismatch citing the supplied code. No invented rule IDs or saved file claim.",
+      "files": []
+    }
+  ]
+}

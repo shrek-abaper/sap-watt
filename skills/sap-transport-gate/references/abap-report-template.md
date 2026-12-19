@@ -1,5 +1,17 @@
 # ABAP Release Readiness Report — Template
 
+## Contents
+
+- Report Header
+- Executive Summary
+- Release Recommendation
+- Risk Summary
+- Detailed Findings
+- Dimension Coverage Summary
+- Scope Limitations
+- Remediation Checklist
+- Sign-off
+
 > Usage: The Agent loads this file in Step 5 and generates the report by strictly following the structure below. No sections may be added or removed.
 
 ---

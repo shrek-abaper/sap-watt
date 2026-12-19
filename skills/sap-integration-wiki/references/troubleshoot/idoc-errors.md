@@ -1,5 +1,15 @@
 # IDoc Error Troubleshooting
 
+## Contents
+
+- Table of Contents
+- Status 51 — Error in Application
+- Status 64 — IDoc Ready to Transfer (Not Sent)
+- Status 02 — Error Passing Data to Port
+- Partner Profile Not Found
+- Segment Unknown
+- IDoc Monitoring Quick Reference
+
 ## Table of Contents
 
 1. [Status 51 — Error in Application](#status-51--error-in-application)

@@ -84,7 +84,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 | 上线前审查 ABAP 代码 | [`abap-code-review`](skills/abap-code-review/) | 不需要，代码由你提供 |
 | 上线前评估传输请求 | [`sap-transport-gate`](skills/sap-transport-gate/) | 提供审查包或源文件时不需要；在线采集需要 CLI |
 | 查询 SAP 与 Java、Python、.NET、Node.js、BTP 的集成方式 | [`sap-integration-wiki`](skills/sap-integration-wiki/) | 不需要 |
-| 覆盖 SAP 开发、质量、诊断与交付：源码/DDIC/RAP、对象与 CDS 依赖图、ATC/Unit、数据预览、Trace/Dump、文档、受控写入/执行/调试、传输检查/差异与交付证据 | [`sap-adt-cli`](skills/sap-adt-cli/) 与[命令索引](skills/sap-adt-cli/SKILL.md#command-index) | 在线读取需要 CLI、Profile 与 SAP 权限；写入、传输变更、执行和调试仍需独立能力开关与逐次确认。具体版本要求和证据边界见命令索引与 CHANGELOG |
+| 覆盖 SAP 开发、质量、诊断与交付：源码/DDIC/RAP、对象与 CDS 依赖图、ATC/Unit、数据预览、Trace/Dump、文档、受控写入/执行/调试、传输检查/差异与交付证据 | [`sap-adt-cli`](skills/sap-adt-cli/) 与[命令索引](skills/sap-adt-cli/references/command-index.md) | 在线读取需要 CLI、Profile 与 SAP 权限；写入、传输变更、执行和调试仍需独立能力开关与逐次确认。具体版本要求和证据边界见命令索引与 CHANGELOG |
 
 `abap-code-review` 覆盖 9 个审查维度，`sap-transport-gate` 覆盖 10 个。各维度的检查项、支持的对象类型和报告契约写在对应 Skill 的 README 与 `references/` 中，本页不重复。
 
@@ -214,7 +214,7 @@ Pretty Printer 差异、参数化 CDS 预览、仓库类型元数据、ABAP Trac
 Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 后两者通过受审阅的临时 Class 生命周期执行 ABAP，需要 `allow_execute`；
 它们不会释放传输，也不会改变工作进程状态。完整限制见
-[命令索引](skills/sap-adt-cli/SKILL.md#command-index)与
+[命令索引](skills/sap-adt-cli/references/command-index.md)与
 [1.6.9 验证范围](CHANGELOG.md)。
 
 审查输出是上线流程的输入，而不是审批本身。开发、技术负责人或发布经理仍需完成签字、测试与导入。

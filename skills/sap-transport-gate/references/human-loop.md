@@ -1,5 +1,14 @@
 # Human-in-the-Loop Rules
 
+## Contents
+
+- §1 Mandatory Human Confirmation Triggers
+- §2 Confirmation Specification Format
+- §3 Role Matrix
+- §4 Special Cases
+- §5 What Human Confirmation is NOT
+- §6 Required Actions (§6 of report) vs. Human Confirmation (§7 of report)
+
 > `sap-transport-gate` v1.2.0 — §1: When to require human confirmation; §2: Confirmation spec format; §3: Role matrix
 
 ---

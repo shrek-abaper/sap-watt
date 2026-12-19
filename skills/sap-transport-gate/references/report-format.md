@@ -1,5 +1,12 @@
 # Report Format
 
+## Contents
+
+- §1 Markdown Report Template
+- §2 JSON Summary Schema
+- §3 File Naming
+- §4 Report Writing Rules
+
 > `sap-transport-gate` v1.2.0 — §1: Markdown report template; §2: JSON summary schema; §3: File naming
 
 ---

@@ -1,5 +1,18 @@
 # Production Planning (PP) Integration Scenarios
 
+## Contents
+
+- Table of Contents
+- Overview
+- Read Bill of Materials (BOM)
+- Read Work Centers and Routings
+- Production Orders
+- Goods Movements for Production
+- Production Order Confirmation
+- MRP and Requirements
+- Version Matrix
+- Common Pitfalls
+
 ## Table of Contents
 - [Overview](#overview)
 - [Read Bill of Materials (BOM)](#read-bill-of-materials-bom)

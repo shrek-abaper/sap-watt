@@ -1,5 +1,16 @@
 # Authentication Error Troubleshooting
 
+## Contents
+
+- Table of Contents
+- 1. Test Basic Auth with curl Before Writing Code
+- 2. Checking User Lock Status (SU01)
+- 3. Checking ICF Node Status (SICF)
+- 4. Authorization Trace (SU53 and STAUTHTRACE)
+- 5. OAuth Token Endpoint Issues (SOAUTH2)
+- 6. CSRF Token Debugging
+- 7. Quick Reference: Error Codes and Meanings
+
 ## Table of Contents
 
 1. [Test Basic Auth with curl Before Writing Code](#1-test-basic-auth-with-curl-before-writing-code)

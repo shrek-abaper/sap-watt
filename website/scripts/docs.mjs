@@ -17,10 +17,11 @@ export const documents = [
   ['agents/workbuddy', 'docs/agents/workbuddy.md', 'WorkBuddy'],
   ['agents/generic-skills', 'docs/agents/generic-skills.md', 'Codex 与其他 Agent'],
   ['principles', 'docs/design-principles.md', '设计理念与工程边界'],
-  ['reference/commands', 'skills/sap-adt-cli/SKILL.md', '完整 CLI 清单', 'Command index'],
-  ['reference/contracts', 'skills/sap-adt-cli/SKILL.md', '输出与错误契约', 'contracts'],
+  ['reference/commands', 'skills/sap-adt-cli/references/command-index.md', '完整 CLI 清单'],
+  ['reference/contracts', 'skills/sap-adt-cli/references/output-contract.md', '输出与错误契约'],
   ...readdirSync(path.join(root, 'skills/sap-adt-cli/references'))
-    .filter((name) => name.endsWith('.md') && name !== 'setup.md')
+    .filter((name) => name.endsWith('.md') &&
+      !['setup.md', 'command-index.md', 'output-contract.md'].includes(name))
     .sort()
     .map((name) => [
       `reference/workflows/${name.slice(0, -3)}`,
@@ -42,24 +43,20 @@ export const documents = [
     ]),
 ];
 
-const sourceRoutes = new Map(
-  documents.filter(([, , , section]) => !section).map(([route, source]) => [source, route]),
-);
+const sourceRoutes = new Map(documents.map(([route, source]) => [source, route]));
 sourceRoutes.set('skills/sap-adt-cli/references/setup.md', 'installation/runtime');
 
 export function repositoryUrl(url, source) {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)) return url;
   const [, pathname, suffix] = url.match(/^([^?#]*)(.*)$/s);
-  if (!pathname) {
-    if (source === 'skills/sap-adt-cli/SKILL.md') {
-      return `${repository}/blob/main/${source}${url}`;
+  const target = pathname ? path.posix.join(path.posix.dirname(source), pathname) : source;
+  if (target === 'skills/sap-adt-cli/SKILL.md') {
+    if (suffix === '#command-index') return `${base}reference/commands/`;
+    if (suffix === '#output-contract' || suffix === '#error-codes-and-exit-tiers') {
+      return `${base}reference/contracts/${suffix}`;
     }
-    return url;
   }
-  const target = path.posix.normalize(path.posix.join(path.posix.dirname(source), pathname));
-  if (target === 'skills/sap-adt-cli/SKILL.md' && suffix === '#command-index') {
-    return `${base}reference/commands/`;
-  }
+  if (!pathname) return url;
   const route = sourceRoutes.get(target);
   if (route) return `${base}${route}/${suffix}`;
   if (target.startsWith('../') || pathname.startsWith('/')) return url;
@@ -79,12 +76,4 @@ export function remarkRepositoryLinks() {
     };
     visit(tree);
   };
-}
-
-export function extractSection(markdown, heading) {
-  const lines = markdown.split('\n');
-  const start = lines.indexOf(`## ${heading}`);
-  if (start < 0) throw new Error(`Missing section: ${heading}`);
-  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
-  return lines.slice(start + 1, next < 0 ? undefined : next).join('\n').trim();
 }

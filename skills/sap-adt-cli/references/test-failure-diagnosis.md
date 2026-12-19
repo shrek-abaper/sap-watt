@@ -1,5 +1,12 @@
 # Test failure and runtime dump diagnosis
 
+## Contents
+
+- Primitive output contracts
+- Workflow
+- Diagnostic report
+- Verification boundary
+
 These additions require CLI 1.6.1 or newer. Check `--version` and command
 help before use; installing/upgrading still requires approval.
 

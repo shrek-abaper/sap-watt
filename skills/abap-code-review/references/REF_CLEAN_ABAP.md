@@ -1,5 +1,22 @@
 # Clean ABAP Rules Reference
 
+## Contents
+
+- 1. Names
+- 2. Language
+- 3. Constants
+- 4. Variables
+- 5. Tables
+- 6. Strings
+- 7. Booleans
+- 8. Conditions
+- 9. Methods
+- 10. Error Handling
+- 11. Comments
+- 12. Formatting
+- 13. Testing
+- Reference Links
+
 > **Source**: SAP official open-source style guide — `github.com/SAP/styleguides/clean-abap/CleanABAP.md`
 > **License**: CC BY 4.0 (open use with attribution)
 > **Purpose**: This file serves as the authoritative reference for the AI Agent when reviewing code in the `[STD]` dimension.
