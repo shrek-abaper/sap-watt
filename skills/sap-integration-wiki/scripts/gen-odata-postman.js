@@ -54,7 +54,7 @@ Options:
   --host      SAP server hostname or IP           (required)
   --port      SAP HTTPS port                      (default: 44300)
   --service   OData service technical name        (required)
-  --entity    Primary entity set name             (default: auto-detected)
+  --entity    Primary entity set name             (unknown services otherwise use A_Entity)
   --user      SAP username for Basic Auth         (default: APIUSER)
   --protocol  http or https                       (default: https)
   --output    Output file path                    (default: <service>.postman_collection.json)

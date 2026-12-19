@@ -3,10 +3,11 @@
 Check `sap-adt mcp --help` before use. The adapter is dependency-free and uses
 newline-delimited JSON-RPC over stdin/stdout. It negotiates `2025-06-18`,
 `2025-03-26` or `2024-11-05`; stdout is reserved for protocol messages.
+Use CLI 1.7.1 or later for the Click compatibility fix.
 
 ```bash
 sap-adt --profile dev mcp serve
-sap-adt mcp list-tools --format json
+sap-adt --format json mcp list-tools
 ```
 
 For an MCP client, use the absolute CLI path and any supported root target

@@ -72,8 +72,9 @@ def _parameter_schema(param):
         schema = _json_type(param)
     if param.multiple or param.nargs == -1:
         schema = {"type": "array", "items": schema, "minItems": 1}
-    if param.help:
-        schema["description"] = param.help
+    help_text = getattr(param, "help", None)
+    if help_text:
+        schema["description"] = help_text
     if param.default not in (None, False, ()) and not callable(param.default):
         try:
             json.dumps(param.default)

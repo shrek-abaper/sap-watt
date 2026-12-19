@@ -220,7 +220,19 @@ def atc_object(kind, name):
                                   object=handlers._obj("atc-" + kind, name),
                                   raw=response.text)
     except Exception as exc:
-        return handlers._err(exc)
+        result = handlers._err(exc)
+        if kind == "variant" and name.startswith("/") and result.http_status == 404:
+            catalog = atc_variants(name.upper(), max_items=10)
+            if not catalog.is_error and any(
+                item.get("name", "").upper() == name.upper()
+                for item in catalog.data["variants"]
+            ):
+                result.hint = (
+                    "The ATC variant is listed in the catalog, but its ADT detail "
+                    "endpoint returned 404. This does not mean the variant is absent. "
+                    "Inspect the variant in SAP Code Inspector (SCI)."
+                )
+        return result
 
 
 def atc_variant_template(name):

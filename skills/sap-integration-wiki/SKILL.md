@@ -148,6 +148,10 @@ secrets or connect to SAP as part of this advisory workflow.
 | PO item quantity update (PATCH body) | `assets/payloads/po-update.json` |
 | IDoc ORDERS05 XML example | `assets/payloads/idoc-orders05.xml` |
 | OAuth2 config template for S/4HANA On-Premise | `assets/configs/oauth-template.json` |
+
+For an OData service not built into the Postman generator, pass
+`--entity <EntitySet>` using the service's `$metadata`. Otherwise the collection
+uses the `A_Entity` placeholder and its entity requests are not ready to run.
 | JCo connection properties reference (copy the properties block to a .jcoDestination file) | `assets/configs/jco-props.md` |
 
 ---

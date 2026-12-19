@@ -66,6 +66,33 @@ class GovernanceTests(unittest.TestCase):
         self.assertTrue(result.meta["partial"])
         self.assertTrue(result.data["evidence_gaps"])
 
+    def test_namespaced_variant_404_distinguishes_catalog_match_from_absence(self):
+        name = "/DEMO/VARIANT"
+        missing_detail = governance.client.AdtHttpError("ExceptionResourceNotFound", status=404)
+        for catalog_name in (name, "/DEMO/VARIANT_OTHER", None):
+            with self.subTest(catalog_name=catalog_name):
+                reply = (Response(f"<namedItemList><namedItem><name>{catalog_name}</name>"
+                                  "</namedItem></namedItemList>") if catalog_name else
+                         governance.client.AdtHttpError("catalog unavailable", status=503))
+                with patch.object(governance.client, "make_adt_request",
+                                  side_effect=[missing_detail, reply]) as request:
+                    result = governance.atc_object("variant", name.lower())
+                self.assertEqual(result.error_code, "OBJECT_NOT_FOUND")
+                self.assertEqual(result.http_status, 404)
+                self.assertEqual(request.call_args.kwargs["params"]["name"], name)
+                self.assertEqual("listed in the catalog" in result.hint, catalog_name == name)
+
+    def test_unrelated_variant_errors_do_not_query_catalog(self):
+        for name, status, code in (("STANDARD", 404, "OBJECT_NOT_FOUND"),
+                                   ("/DEMO/VARIANT", 403, "AUTH_FAILED")):
+            with self.subTest(name=name, status=status):
+                error = governance.client.AdtHttpError("ExceptionResourceNotFound", status=status)
+                with patch.object(governance.client, "make_adt_request",
+                                  side_effect=error) as request:
+                    result = governance.atc_object("variant", name)
+                self.assertEqual(result.error_code, code)
+                request.assert_called_once()
+
     def test_api_release_encodes_full_object_uri_and_extracts_state(self):
         self.assertIsNotNone(governance, "governance module is missing")
         xml = """<ars:apiRelease xmlns:ars="http://www.sap.com/adt/ars">

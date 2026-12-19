@@ -44,6 +44,8 @@ def _dump_uri(value: str) -> str:
         parsed = urlsplit(target)
         match = re.fullmatch(r"/sap/bc/adt/runtime/dump/([^/]+)(?:/formatted|/summary)?",
                              parsed.path)
+        if not match:
+            match = re.fullmatch(r"/sap/bc/adt/vit/runtime/dumps/([^/]+)", parsed.path)
         if not match or parsed.query:
             raise ValueError("Expected a dump ID or same-system runtime dump URI")
         identifier = unquote(match[1])

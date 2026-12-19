@@ -105,6 +105,12 @@ manifest fields. Unknown severities, incomplete engines, invalid binding or
 missing required reports never pass. No automatic tool installation occurs.
 Supplied lint/coverage provenance is not independently attested.
 
+`atc variants` lists names but does not prove that `atc object variant` can
+read their details. Some SAP systems list namespaced variants but return 404 on
+the detail endpoint. Use the name as listed; do not strip the namespace or
+pre-encode it. If detail still returns 404, record the missing detail as an
+evidence gap, not as proof that the variant is absent.
+
 Git reads are bounded local subprocesses, with no shell, optional index locks,
 hooks, filesystem monitor, fetch, commit or push. Explicit object/file mappings
 are caller assertions until `--verify-transport` confirms current SAP membership.

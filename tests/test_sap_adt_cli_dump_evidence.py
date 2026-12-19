@@ -122,6 +122,9 @@ class DumpEvidenceTests(unittest.TestCase):
             "/sap/bc/adt/runtime/dump/%252e%252e",
             "/sap/bc/adt/runtime/dump/DEMO?sap-client=999",
             "/sap/bc/adt/runtime/dump/DEMO#fragment", "bad%2Fidentifier",
+            "https://evil.example/sap/bc/adt/vit/runtime/dumps/DEMO",
+            "/sap/bc/adt/vit/runtime/dumps/DEMO?sap-client=999",
+            "/sap/bc/adt/vit/runtime/dumps/DEMO/summary",
         ]:
             with self.subTest(value=value), patch.object(h, "make_adt_request") as req:
                 self.assertTrue(h.get_dump(value).is_error)
@@ -134,6 +137,15 @@ class DumpEvidenceTests(unittest.TestCase):
             result = h.get_dump(BASE + "/sap/bc/adt/runtime/dump/DEMO%20USER%201")
         self.assertFalse(result.is_error)
         self.assertEqual(req.call_args_list[0].args[0], BASE + "/sap/bc/adt/runtime/dump/DEMO%20USER%201")
+
+    def test_dump_feed_entry_reads_the_detail_resource(self):
+        with patch.object(h, "make_adt_request", side_effect=[response(XML), response(TEXT)]) as req:
+            result = h.get_dump(BASE + "/sap/bc/adt/vit/runtime/dumps/DEMO%20USER%201")
+        self.assertFalse(result.is_error)
+        detail = "/sap/bc/adt/runtime/dump/DEMO%20USER%201"
+        self.assertEqual(result.data["uri"], detail)
+        self.assertEqual([call.args[0] for call in req.call_args_list],
+                         [BASE + detail, BASE + detail + "/formatted"])
 
     def test_adt_navigation_never_changes_the_configured_network_destination(self):
         with patch.object(h, "make_adt_request", side_effect=[response(XML), response(TEXT)]) as req:

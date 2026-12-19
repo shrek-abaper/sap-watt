@@ -1,5 +1,15 @@
 # Changelog
 
+## CLI 1.7.1 / plugin/docs 1.4.4 — 2026-12-19
+
+- Fix MCP tool discovery and stdio startup on supported Click versions. Report
+  local catalog initialization failures instead of suggesting a SAP network retry.
+- Let `get-dump` read same-system dump feed entry URIs directly.
+- Clarify when a namespaced ATC variant is listed but its ADT details are
+  unavailable. Keep the existing error code and exit tier.
+- Correct the MCP JSON example, `inspect-element` argument, saved-profile
+  policy guidance and OData Postman entity placeholder guidance.
+
 ## Plugin 1.4.3 — 2026-12-19
 
 - Renamed the Claude Code marketplace from `sap-engineering` to `sap-watt`.

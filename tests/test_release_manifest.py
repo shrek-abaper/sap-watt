@@ -17,7 +17,10 @@ import check_release  # noqa: E402
 class DesktopInstallerManifestTests(unittest.TestCase):
     def build_fixture(self, root, with_installer):
         (root / "pyproject.toml").write_text('version = "1.5.3"\n')
-        (root / "compatibility.json").write_text('{"plugin_version": "1.2.7"}')
+        (root / "compatibility.json").write_text(json.dumps({
+            "plugin_name": "sap-watt-skills",
+            "plugin_version": "1.2.7",
+        }))
         (root / "packaging").mkdir()
         (root / "packaging" / "targets.json").write_text('{"targets": {}}')
         dist = root / "dist"

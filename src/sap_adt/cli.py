@@ -1639,7 +1639,7 @@ def repository_types_cmd(object_type, max_results):
 
 @cli.command("inspect-element", help_group=_SOURCE_HELP,
              short_help="Resolve repository element properties and nested metadata.")
-@click.argument("path")
+@click.argument("path", metavar="OBJECT_NAME")
 @click.option("--type", "object_type", required=True, help="Repository type, e.g. CLAS/OC or VIEW/DV.")
 def inspect_element_cmd(path, object_type):
     """Read elementInfo for a bare object name and repository type."""

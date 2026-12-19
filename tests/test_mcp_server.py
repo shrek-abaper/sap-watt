@@ -3,6 +3,8 @@ import json
 import unittest
 from unittest.mock import patch
 
+from click.testing import CliRunner
+
 from test_sap_adt_cli_config import load_cli_module
 
 
@@ -92,6 +94,19 @@ class McpServerTests(unittest.TestCase):
             "jsonrpc": "2.0", "method": "notifications/initialized"}))
         response = self.server.handle_raw(b"{not json")
         self.assertEqual(response["error"]["code"], -32700)
+
+    def test_catalog_initialization_failure_is_local_and_keeps_stdout_clean(self):
+        for command in ("list-tools", "serve"):
+            with self.subTest(command=command), patch.object(
+                self.mcp, "MCPServer", side_effect=AttributeError("implementation detail")
+            ):
+                result = CliRunner().invoke(self.cli.cli, ["--format", "json", "mcp", command])
+                self.assertEqual(result.exit_code, 1)
+                if result.stderr_bytes is not None:
+                    self.assertEqual(result.stdout, "")
+                error = json.loads(result.output)["error"]
+                self.assertEqual(error["code"], "SERVER_ERROR")
+                self.assertIn("local MCP", error["message"])
 
 
 if __name__ == "__main__":

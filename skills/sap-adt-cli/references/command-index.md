@@ -31,7 +31,7 @@ before using them and do not retry them through an older compatible CLI.
 | `update [--check] [--major] [--yes]` | explicit CLI update; same-major stable by default; no SAP configuration needed; read updating.md before applying | — |
 | `configure [--profile N]` | save a profile (flags = non-interactive JSON; no flags = interactive wizard) | — |
 | `profile list\|use\|remove` | manage environments | — |
-| `profile policy [NAME] [--package GLOB] [--namespace PREFIX] [--clear-packages\|--clear-namespaces\|--reset]` | view/replace/clear package and namespace restrictions (CLI 1.7.0+); no flags = view; package/namespace options are repeatable | — |
+| `profile policy [NAME] [--package GLOB] [--namespace PREFIX] [--clear-packages\|--clear-namespaces\|--reset]` | view/replace/clear restrictions for a saved profile (CLI 1.7.0+); for an environment-only connection, use `status` to see effective policy | — |
 | `mcp serve` | read-only MCP stdio JSON-RPC adapter (CLI 1.7.0+); root `--profile`/target guards apply; no SAP call during initialize | — |
 | `mcp list-tools` | list explicit read-only MCP tool names and command paths (CLI 1.7.0+) | scalar |
 | `credentials set\|forget\|status\|doctor [--coverage]` | keystore management; `doctor --coverage` = command/resource matrix for this system | — |
@@ -40,7 +40,7 @@ before using them and do not retry them through an older compatible CLI.
 | `activation inactive` | list objects with inactive versions | objects |
 | `activation result` | `<RESULT_ID>`; read one opaque activation result and messages; no replay | scalar |
 | `repository-types [--type ADT_TYPE] [--max-results N]` | read object-type labels, lengths and URI templates from the ADT type catalog | scalar |
-| `inspect-element <PATH> --type T` | read repository element properties and nested metadata | scalar |
+| `inspect-element <OBJECT_NAME> --type T` | read repository element properties and nested metadata; pass the bare object name, not an ADT URI | scalar |
 | `type-hierarchy --uri SOURCE_URI --file F [--line N] [--column N] [--super-types]` | calculate hierarchy at one source position from a local buffer; empty response is not proof of no relatives | scalar |
 | `cds-dependencies <NAME> [--metrics] [--related]` | read CDS SQL dependencies/metrics or related extension folders; dynamic references are not proven absent | scalar |
 | `object-relations network\|components <URI> --type T --name N [--context ENV\|WUL]` | run the read-only Relation Explorer calculation | scalar |

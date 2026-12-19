@@ -73,6 +73,8 @@ Complete environment/dotenv connections can set
 `SAP_ALLOWED_PACKAGES=ZDEV*,$TMP` and `SAP_ALLOWED_NAMESPACES=ZCL_,ZIF_` as
 comma-separated values. Process environment overrides dotenv and profiles as
 usual. `status` prints the effective non-secret policy.
+`profile policy` manages a saved profile, not an environment-only connection.
+If there is no saved profile to inspect, skip that command and use `status`.
 
 ## Agent rules
 

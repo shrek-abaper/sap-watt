@@ -32,9 +32,12 @@ as a network destination. It does not switch systems; confirm the profile
 matches the evidence before reading.
 
 `get-dump ID_OR_URI [--max-chars N]` reads a single dump, never executes ABAP,
-and returns `kind=dumps`. Prefer the entry's `self` link from `query-feed`;
-an Atom entry ID is not necessarily a dump resource ID. Do not manufacture
-IDs. `data` contains `id`, `uri`, `detail_available`,
+and returns `kind=dumps`. Prefer the entry's `self` link from `query-feed`.
+A dump feed entry with a same-system `/sap/bc/adt/vit/runtime/dumps/<id>` URI
+can also be passed directly; the CLI reads `/sap/bc/adt/runtime/dump/<id>`.
+If an older runtime rejects the feed URI, pass the bare dump ID from that
+exact path. Do not treat other Atom IDs as dump IDs. `data` contains
+`id`, `uri`, `detail_available`,
 `fallback`, `header`, `termination`, `sections`, `text`, `evidence_gaps`.
 The XML metadata is authoritative for header fields and source navigation.
 Formatted text sections retain the backend's chapter identifiers/titles
