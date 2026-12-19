@@ -1,5 +1,5 @@
 {
-  "name": "sap-engineering",
+  "name": "sap-watt",
   "owner": {
     "name": "shrek-abaper",
     "url": "https://github.com/shrek-abaper"
@@ -10,8 +10,8 @@
       "name": "sap-watt-skills",
       "source": {
         "source": "archive",
-        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/plugin-v1.4.2/sap-watt-skills-1.4.2.zip",
-        "sha256": "5c8db1a76960ab6075adc94d63f1d39332f27afc3559055184cbb3c1c9241591"
+        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/plugin-v1.4.3/sap-watt-skills-1.4.3.zip",
+        "sha256": "5cd4f1fdf07753c051657e0a47ff6893d69efd95e6a1e9ff5583e289460b636f"
       },
       "description": "Watt engineering CLI guidance, ABAP review, transport release assessment, and SAP integration knowledge."
     }

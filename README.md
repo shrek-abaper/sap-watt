@@ -115,10 +115,10 @@ Two independent steps: install the skills into your agent, and — only if you n
 
 ```text
 /plugin marketplace add shrek-abaper/sap-watt
-/plugin install sap-watt-skills@sap-engineering
+/plugin install sap-watt-skills@sap-watt
 ```
 
-The four skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing `sap-engineering-skills` users must [migrate to the new plugin ID](docs/agents/claude-code.md#migrate-from-sap-engineering-skills). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
+The four skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing users of the `sap-engineering` marketplace must [migrate to `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
 
 **WorkBuddy** users can find the four skills in its skill market / SkillHub. Start with the [WorkBuddy guide](docs/agents/workbuddy.md) for the publisher's SkillHub space, installation and a first offline task. Manual import is a fallback; installing a skill does not install the CLI.
 

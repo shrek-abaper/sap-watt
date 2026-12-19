@@ -4,21 +4,27 @@
 
 ```
 /plugin marketplace add shrek-abaper/sap-watt
-/plugin install sap-watt-skills@sap-engineering
+/plugin install sap-watt-skills@sap-watt
 ```
 
 The plugin distributes **skill documentation only** — no CLI core. It does
 not install the CLI, and it never downloads or upgrades anything at session
 start.
 
-## Migrate from `sap-engineering-skills`
+<a id="migrate-from-sap-engineering-skills"></a>
 
-In 1.4.2, the plugin ID changed; the marketplace and the four Skill IDs did not.
-An update of the old plugin does not migrate it. Refresh the `sap-engineering`
-marketplace in `/plugin`, install `sap-watt-skills@sap-engineering`, then
-uninstall `sap-engineering-skills@sap-engineering` at the scope where it was
-installed. Update namespaced references such as `/sap-watt-skills:sap-adt-cli`.
-The CLI and local SAP configuration are unchanged.
+## Migrate from `sap-engineering`
+
+In 1.4.3, the marketplace became `sap-watt`. Updating the old installation
+does not migrate the ID. In `/plugin`, uninstall the old plugin at its original
+scope: `sap-watt-skills@sap-engineering` (1.4.2) or
+`sap-engineering-skills@sap-engineering` (1.4.1 and earlier). Remove the
+`sap-engineering` marketplace, then follow the install commands above to
+re-add the same GitHub source and install `sap-watt-skills@sap-watt`.
+
+The four Skill IDs, CLI and local SAP configuration are unchanged. If you
+are upgrading from 1.4.1 or earlier, update Skill references to the new
+namespace, for example `/sap-watt-skills:sap-adt-cli`.
 
 ## CLI is a separate, explicit install
 
@@ -33,7 +39,7 @@ check (see `skills/<name>/references/setup.md`):
 
 ## Compatibility
 
-- Plugin/docs: 1.4.2.
+- Plugin/docs: 1.4.3.
 - CLI range: `>=1.5.0,<2.0.0`.
 - The live marketplace entry uses the `archive` source
   (`sap-watt-skills-<ver>.zip` + SHA-256), which requires Claude Code

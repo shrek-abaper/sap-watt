@@ -102,10 +102,10 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 
 ```text
 /plugin marketplace add shrek-abaper/sap-watt
-/plugin install sap-watt-skills@sap-engineering
+/plugin install sap-watt-skills@sap-watt
 ```
 
-四个 Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。旧 `sap-engineering-skills` 用户需要[手动迁移](docs/agents/claude-code.md#migrate-from-sap-engineering-skills)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
+四个 Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。使用旧 `sap-engineering` 市场的用户需要[迁移到 `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
 
 **WorkBuddy** 可在技能市场 / SkillHub 搜索这四个 Skill。发布者的 SkillHub 空间、安装步骤与首次离线体验见 [WorkBuddy 接入指南](docs/agents/workbuddy.md)。手动导入作为备用方式；安装 Skill 不会同时安装 CLI。
 
