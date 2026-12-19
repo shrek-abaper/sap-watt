@@ -1,15 +1,24 @@
 # Claude Code
 
-## Plugin install (unchanged identity)
+## Install the plugin
 
 ```
 /plugin marketplace add shrek-abaper/sap-watt
-/plugin install sap-engineering-skills@sap-engineering
+/plugin install sap-watt-skills@sap-engineering
 ```
 
 The plugin distributes **skill documentation only** — no CLI core. It does
 not install the CLI, and it never downloads or upgrades anything at session
 start.
+
+## Migrate from `sap-engineering-skills`
+
+In 1.4.2, the plugin ID changed; the marketplace and the four Skill IDs did not.
+An update of the old plugin does not migrate it. Refresh the `sap-engineering`
+marketplace in `/plugin`, install `sap-watt-skills@sap-engineering`, then
+uninstall `sap-engineering-skills@sap-engineering` at the scope where it was
+installed. Update namespaced references such as `/sap-watt-skills:sap-adt-cli`.
+The CLI and local SAP configuration are unchanged.
 
 ## CLI is a separate, explicit install
 
@@ -24,9 +33,9 @@ check (see `skills/<name>/references/setup.md`):
 
 ## Compatibility
 
-- Plugin/docs: 1.2.4.
+- Plugin/docs: 1.4.2.
 - CLI range: `>=1.5.0,<2.0.0`.
 - The live marketplace entry uses the `archive` source
-  (`sap-engineering-skills-<ver>.zip` + SHA-256), which requires Claude Code
+  (`sap-watt-skills-<ver>.zip` + SHA-256), which requires Claude Code
   ≥ 2.1.224 (verified against the official marketplace reference). Older
   clients cannot install this plugin until they upgrade.

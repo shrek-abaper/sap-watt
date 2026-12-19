@@ -7,11 +7,11 @@
   "description": "Watt companion skills for evidence-first SAP lifecycle work.",
   "plugins": [
     {
-      "name": "sap-engineering-skills",
+      "name": "sap-watt-skills",
       "source": {
         "source": "archive",
-        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/sap-adt-v1.7.0/sap-engineering-skills-1.4.1.zip",
-        "sha256": "e22fb624dd36c70c840dbc7d7188a7f1d5820895e35554959b342e0f3043d3f8"
+        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/plugin-v1.4.2/sap-watt-skills-1.4.2.zip",
+        "sha256": "5c8db1a76960ab6075adc94d63f1d39332f27afc3559055184cbb3c1c9241591"
       },
       "description": "Watt engineering CLI guidance, ABAP review, transport release assessment, and SAP integration knowledge."
     }

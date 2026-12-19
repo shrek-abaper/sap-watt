@@ -17,8 +17,9 @@ files from different skills into one directory.
 
 ## B. From a release
 
-Each release publishes `<skill>-<plugin_version>.zip` (docs-only snapshot)
-and `sap-engineering-skills-<plugin_version>.zip` (all four).
+CLI releases also publish `<skill>-<plugin_version>.zip` (docs-only snapshots).
+The Claude plugin archive contains all four, including in plugin-only releases.
+Starting at 1.4.2 the archive is named `sap-watt-skills-<plugin_version>.zip`.
 
 ## Runtime expectations
 
