@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "generated_from": "compatibility.json",
-  "plugin_name": "sap-engineering-skills",
-  "plugin_version": "1.4.1",
+  "plugin_name": "sap-watt-skills",
+  "plugin_version": "1.4.2",
   "cli": {
     "command": "sap-adt",
     "pypi_package": "sap-adt-cli",

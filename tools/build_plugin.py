@@ -34,6 +34,8 @@ def build_plugin(root: Path = ROOT, out_root: Path | None = None) -> Path:
     plugin_manifest = json.loads(
         (root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
 
+    if plugin_manifest["name"] != compat["plugin_name"]:
+        raise SystemExit("[build_plugin] plugin name differs from compatibility.json")
     if plugin_manifest.get("version") != compat.get("plugin_version"):
         raise SystemExit(
             "[build_plugin] version mismatch: .claude-plugin/plugin.json "

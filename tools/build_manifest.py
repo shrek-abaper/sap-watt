@@ -149,7 +149,7 @@ def main() -> int:
     if not (plugin_dir / ".claude-plugin" / "plugin.json").is_file():
         subprocess.run([sys.executable, str(ROOT / "tools" / "build_plugin.py")],
                        cwd=ROOT, check=True)
-    plugin_zip = rel / f"sap-engineering-skills-{plugin_version}.zip"
+    plugin_zip = rel / f"{compat['plugin_name']}-{plugin_version}.zip"
     zip_dir(plugin_dir, plugin_zip)
     add_artifact(artifacts, plugin_zip, "plugin")
 

@@ -149,12 +149,13 @@ class PluginPayloadTests(unittest.TestCase):
         self.assertEqual(
             sorted(p.name for p in (self.out / "skills").iterdir()), sorted(SKILLS))
 
-    def test_plugin_version_matches_compatibility(self):
+    def test_plugin_identity_matches_compatibility(self):
         plugin = json.loads(
             (self.out / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         compat = json.loads(
             (self.out / "compatibility.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin["version"], compat["plugin_version"])
+        self.assertEqual(plugin["name"], compat["plugin_name"])
 
     def test_no_cli_core_or_shims_in_payload(self):
         files = [p for p in self.out.rglob("*") if p.is_file()]

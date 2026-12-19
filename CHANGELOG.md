@@ -1,5 +1,14 @@
 # Changelog
 
+## Plugin 1.4.2 — 2026-12-19
+
+- Renamed the Claude Code plugin to `sap-watt-skills`; the marketplace remains
+  `sap-engineering`. Existing users must install the new ID and remove the old
+  `sap-engineering-skills` entry to avoid duplicate Skills.
+- Streamlined the four Skill entry points, split out CLI reference material,
+  and clarified offline code review and transport release decisions.
+- Plugin-only release. The Watt and sap-adt CLIs remain at 1.7.0.
+
 ## CLI 1.7.0 / plugin/docs 1.4.1 — 2026-12-05
 
 Includes the unreleased 1.6.10–1.6.13 development increments; no intermediate
