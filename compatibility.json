@@ -25,6 +25,13 @@
     }
   },
   "skills": {
+    "sap-fiori-dev": {
+      "cli_requirement": "conditional",
+      "feature_minimum": "1.7.2",
+      "cli_required_for": ["Fiori commands (1.7.2+), SAP reads and governed delivery"],
+      "cli_not_required_for": ["reviewing supplied UI5 code or EDMX"],
+      "notes": "Check fiori subcommand help. The optional Node engine is needed for generation, mock, lint and build."
+    },
     "sap-adt-cli": {
       "cli_requirement": "required",
       "cli_required_for": [

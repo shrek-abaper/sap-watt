@@ -95,6 +95,7 @@ For the mechanisms behind these principles, see
 | Task | Skill | SAP connection |
 |---|---|---|
 | Review ABAP code before release | [`abap-code-review`](skills/abap-code-review/) | Not needed — you provide the source |
+| Develop OP Fiori apps and check RAP, annotations and BSP delivery | [`sap-fiori-dev`](skills/sap-fiori-dev/) | Offline review needs none; Fiori commands require CLI 1.7.2+ |
 | Assess a transport request before import | [`sap-transport-gate`](skills/sap-transport-gate/) | Not needed with a review package or source files; online collection uses the CLI |
 | Look up how to integrate SAP with Java, Python, .NET, Node.js or BTP | [`sap-integration-wiki`](skills/sap-integration-wiki/) | Not needed |
 | Work with SAP across development, quality, diagnostics and delivery: source/DDIC/RAP, object and CDS graphs, ATC/Unit, data previews, traces/dumps, documentation, controlled writes/execution/debugging, transport checks/diffs and evidence packaging | [`sap-adt-cli`](skills/sap-adt-cli/) and [command index](skills/sap-adt-cli/references/command-index.md) | Online reads require the CLI, profile and SAP permissions; writes, transport mutations, execution and debugging retain separate capability flags and fresh approval. Exact versions and evidence limits are in the command index and CHANGELOG |
@@ -118,7 +119,7 @@ Two independent steps: install the skills into your agent, and — only if you n
 /plugin install sap-watt-skills@sap-watt
 ```
 
-The four skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing users of the `sap-engineering` marketplace must [migrate to `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
+The skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing users of the `sap-engineering` marketplace must [migrate to `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
 
 **WorkBuddy** users can find the four skills in its skill market / SkillHub. Start with the [WorkBuddy guide](docs/agents/workbuddy.md) for the publisher's SkillHub space, installation and a first offline task. Manual import is a fallback; installing a skill does not install the CLI.
 
@@ -252,9 +253,9 @@ Review output is an input to your release process, not the approval itself. A de
 | **CLI** | Watt (`sap-watt`, compatible `sap-adt`), a separate deterministic program for SAP operations and evidence. Packaged for npm and PyPI; one implementation lives in this repository. No embedded LLM. |
 | **Skill** | A folder containing `SKILL.md` (workflow steps, hard constraints), check rules and reference files. Your agent loads it; no executable code is involved. |
 | **Agent** | Your chosen agent interprets goals, reasons about context and coordinates tools using Skills. It is not embedded in Watt and does not replace human responsibility or approval. |
-| **Plugin** | How Claude Code installs and updates the four skill folders from this repository. Documentation only — the CLI is always installed separately. |
+| **Plugin** | How Claude Code installs and updates skill folders from this repository. Documentation only — the CLI is always installed separately. |
 
-The repository is a single distribution point for the four skills and the CLI source, but you do not need its build layout to use either. The same skill folders can be loaded by other agents that support `SKILL.md`; discovery paths vary.
+The repository is a single distribution point for the five skills and the CLI source, but you do not need its build layout to use either. The same skill folders can be loaded by other agents that support `SKILL.md`; discovery paths vary.
 
 ---
 

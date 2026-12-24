@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "generated_from": "compatibility.json",
+  "plugin_name": "sap-watt-skills",
+  "plugin_version": "1.4.4",
+  "cli": {
+    "command": "sap-adt",
+    "pypi_package": "sap-adt-cli",
+    "npm_package": "sap-adt-cli",
+    "compatible_versions": ">=1.5.0,<2.0.0",
+    "config_dir": "~/.sap-adt-cli",
+    "homepage": "https://github.com/shrek-abaper/sap-watt",
+    "npm_range": "^1.5.0",
+    "pypi_requirement": ">=1.5.0,<2.0.0",
+    "preferred_entry": {
+      "brand": "Watt",
+      "command": "sap-watt",
+      "pypi_package": "sap-watt",
+      "npm_package": "sap-watt",
+      "compatible_versions": ">=1.6.7,<2.0.0",
+      "npm_range": "^1.6.7",
+      "pypi_requirement": ">=1.6.7,<2.0.0",
+      "notes": "The existing top-level CLI fields remain the compatible sap-adt entry. Watt shares its implementation and configuration, not command-file ownership."
+    }
+  },
+  "skill": {
+    "name": "sap-fiori-dev",
+    "cli_requirement": "conditional",
+    "feature_minimum": "1.7.2",
+    "cli_required_for": [
+      "Fiori commands (1.7.2+), SAP reads and governed delivery"
+    ],
+    "cli_not_required_for": [
+      "reviewing supplied UI5 code or EDMX"
+    ],
+    "notes": "Check fiori subcommand help. The optional Node engine is needed for generation, mock, lint and build."
+  }
+}

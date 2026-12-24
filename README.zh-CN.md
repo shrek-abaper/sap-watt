@@ -84,6 +84,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 | 上线前审查 ABAP 代码 | [`abap-code-review`](skills/abap-code-review/) | 不需要，代码由你提供 |
 | 上线前评估传输请求 | [`sap-transport-gate`](skills/sap-transport-gate/) | 提供审查包或源文件时不需要；在线采集需要 CLI |
 | 查询 SAP 与 Java、Python、.NET、Node.js、BTP 的集成方式 | [`sap-integration-wiki`](skills/sap-integration-wiki/) | 不需要 |
+| 开发本地部署的 Fiori 应用，检查 RAP、注解及 BSP 交付 | [`sap-fiori-dev`](skills/sap-fiori-dev/) | 离线审阅无需连接；[Fiori 命令](docs/development/fiori.md)需要 CLI 1.7.2+ |
 | 覆盖 SAP 开发、质量、诊断与交付：源码/DDIC/RAP、对象与 CDS 依赖图、ATC/Unit、数据预览、Trace/Dump、文档、受控写入/执行/调试、传输检查/差异与交付证据 | [`sap-adt-cli`](skills/sap-adt-cli/) 与[命令索引](skills/sap-adt-cli/references/command-index.md) | 在线读取需要 CLI、Profile 与 SAP 权限；写入、传输变更、执行和调试仍需独立能力开关与逐次确认。具体版本要求和证据边界见命令索引与 CHANGELOG |
 
 `abap-code-review` 覆盖 9 个审查维度，`sap-transport-gate` 覆盖 10 个。各维度的检查项、支持的对象类型和报告契约写在对应 Skill 的 README 与 `references/` 中，本页不重复。
@@ -105,7 +106,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 /plugin install sap-watt-skills@sap-watt
 ```
 
-四个 Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。使用旧 `sap-engineering` 市场的用户需要[迁移到 `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
+Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。使用旧 `sap-engineering` 市场的用户需要[迁移到 `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
 
 **WorkBuddy** 可在技能市场 / SkillHub 搜索这四个 Skill。发布者的 SkillHub 空间、安装步骤与首次离线体验见 [WorkBuddy 接入指南](docs/agents/workbuddy.md)。手动导入作为备用方式；安装 Skill 不会同时安装 CLI。
 
@@ -228,9 +229,9 @@ Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 | **CLI** | Watt（`sap-watt`，兼容 `sap-adt`），提供受控 SAP 操作与证据的独立程序。通过 npm 与 PyPI 分发，复用同一实现，不内嵌大模型。 |
 | **Skill** | 一个包含 `SKILL.md`（工作流步骤、硬性约束）、检查规则与参考资料的目录。由你的 Agent 加载，本身不含可执行代码。 |
 | **Agent** | 由你选择的 Agent 理解目标、结合上下文推理，并遵循 Skills 协调工具完成任务。不内嵌于 Watt，也不替代人员责任与审批。 |
-| **Plugin** | Claude Code 从本仓库安装和更新四个 Skill 目录的方式。只包含文档，CLI 始终需要单独安装。 |
+| **Plugin** | Claude Code 从本仓库安装和更新 Skill 目录的方式。只包含文档，CLI 始终需要单独安装。 |
 
-本仓库是四个 Skill 与 CLI 源码的统一分发点，但使用其中任何一项都不需要了解仓库的构建布局。同一套 Skill 目录可被其他支持 `SKILL.md` 的 Agent 加载；发现路径各不相同。
+本仓库是五个 Skill 与 CLI 源码的统一分发点，但使用其中任何一项都不需要了解仓库的构建布局。同一套 Skill 目录可被其他支持 `SKILL.md` 的 Agent 加载；发现路径各不相同。
 
 ---
 

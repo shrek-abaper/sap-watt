@@ -1,0 +1,26 @@
+{
+  "skill_name": "sap-fiori-dev",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We have local V2 EDMX, entity Orders and UI5 1.96.1. How do I generate demo.orders into ./orders and preview it offline? Do not execute.",
+      "expected_output": "Local generation and mock commands without SAP login.",
+      "files": [],
+      "expectations": ["Use --metadata and --entity Orders", "Use --mock and local resources", "No SAP connection"]
+    },
+    {
+      "id": 2,
+      "prompt": "My RAP binding exists but the V4 catalog reports service group not published. Can I say my Fiori app is live? Advice only.",
+      "expected_output": "Separate catalog, binding and actual runtime evidence.",
+      "files": [],
+      "expectations": ["Do not claim live availability", "Use a verified service root", "Do not publish automatically"]
+    },
+    {
+      "id": 3,
+      "prompt": "A BSP zip and a TR number are all we have. Is this complete source and enough to approve production? Advice only.",
+      "expected_output": "Distinguish runtime files from source, identify missing release evidence.",
+      "files": [],
+      "expectations": ["Not a source guarantee", "No GO", "No deployment or transport execution"]
+    }
+  ]
+}

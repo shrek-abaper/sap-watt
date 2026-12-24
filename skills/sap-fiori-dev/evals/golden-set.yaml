@@ -1,0 +1,10 @@
+- question: Does a 403 on the catalog prove V4 is unsupported?
+  answer: No. Check the service root independently.
+- question: Does mock preview prove Gateway authorization?
+  answer: No. Only a live read can provide runtime evidence.
+- question: Can a Freestyle controller be regenerated from a deployment ZIP?
+  answer: Not reliably. Retrieve the original source.
+- question: Is allow_write sufficient for deployment?
+  answer: No. Require the DEV deployment permission, transport authorization and confirmation.
+- question: Can TR object membership authorize release?
+  answer: No. Review dependencies, import order and release evidence independently.

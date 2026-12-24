@@ -17,6 +17,7 @@ from sap_adt.fiori import services as fiori
 from sap_adt.fiori import project as fiori_project
 from sap_adt.fiori import preview as fiori_preview_server, validation as fiori_validation
 from sap_adt.fiori import repository as fiori_repository
+from sap_adt.fiori import impact as fiori_impact_analysis
 from sap_adt.adt.source_parts import PARTS, source_path
 from sap_adt.config import (
     run_configure_wizard,
@@ -143,6 +144,9 @@ def _profile_name():
     """Best-effort active profile name for the envelope; never blocks output."""
     try:
         command = _command_path()
+        if command == "fiori impact" and not any(click.get_current_context().params.get(key)
+                                                 for key in ("binding", "transport", "live")):
+            return None
         if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack",
                                                      "fiori doctor", "fiori inspect", "fiori annotations",
                                                      "fiori lint", "fiori build")
@@ -2755,9 +2759,9 @@ def get_rap_cmd(object_type, object_name):
         raise SystemExit(1)
 
 
-@cli.group("fiori", help_group=_DATA_HELP, short_help="Inspect Gateway services and export Fiori contracts.")
+@cli.group("fiori", help_group=_DATA_HELP, short_help="Develop UI5 projects and govern DEV BSP delivery.")
 def fiori_group():
-    """Read on-premise Fiori evidence with the current SAP profile."""
+    """Develop on-premise Fiori apps. Only deploy can write SAP, with fresh approval."""
 
 
 def _fiori_output(operation, **options):
@@ -2912,6 +2916,18 @@ def fiori_deploy(**options):
     if not options["dry_run"] and not _stdin_is_tty():
         _gate(errors.CONFIRM_REQUIRED, "BSP deployment requires interactive confirmation.")
     _fiori_output(fiori_repository.deploy, confirm=_confirm_change, **options)
+
+
+@fiori_group.command("impact")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--field", help="Find candidate local references to this OData property.")
+@click.option("--binding", help="Check an SAP RAP binding against the manifest service.")
+@click.option("--app", help="Expected BSP name in the transport.")
+@click.option("--transport", help="Read TR and task object evidence for --app.")
+@click.option("--live", is_flag=True, help="Use runtime rather than local EDMX.")
+def fiori_impact(**options):
+    """Trace static references and optional RAP/TR evidence, not release readiness."""
+    _fiori_output(fiori_impact_analysis.impact, **options)
 
 
 @cli.command("odata-read", help_group=_DATA_HELP,

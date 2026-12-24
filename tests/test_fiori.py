@@ -30,6 +30,24 @@ class FioriTests(Base):
     def invoke(self, *args):
         return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
 
+    def test_impact_joins_observed_service_to_binding_and_reports_missing_tr_member(self):
+        module = self.cli.fiori_impact_analysis
+        root = "/sap/opu/odata4/sap/orders/"
+        binding = self.h.AdtResult(data={"status": {"published": "true"}, "services": [
+            {"definition": {"name": "ZORDERS"}, "runtime": [{"serviceUrl": root}]}]})
+        items = [{"pgmid": "R3TR", "type": typ, "name": name}
+                 for typ, name in (("SRVB", "ZORDERS_O4"), ("WAPA", "ZAPP"))]
+        with patch.object(module, "inspect", return_value={"service": root}), \
+                patch.object(module, "check", return_value={"findings": [], "evidence_gaps": []}), \
+                patch.object(self.rap, "get_object", return_value=binding), \
+                patch.object(module.analysis, "objects", return_value=(items, [{}], [])):
+            result = self.invoke("impact", "--project", ".", "--binding", "ZORDERS_O4",
+                                 "--app", "ZAPP", "--transport", "DEVK900001")
+            self.assertEqual(result.exit_code, 1)
+            data = json.loads(result.output)["data"]
+            self.assertEqual(data["transport"]["not_observed"], [["SRVD", "ZORDERS"]])
+            self.assertEqual(data["status"], "partial")
+
     def test_bsp_archive_rejects_traversal_and_diff_accounts_for_deletion(self):
         repo = self.cli.fiori_repository
         raw = BytesIO()

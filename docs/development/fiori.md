@@ -64,3 +64,14 @@ deploy --app ZAPP --project DIR --package ZPKG --transport TR --dry-run`
 before a separately authorized interactive invocation. No unattended approval,
 retry, service activation, TR release or automatic rollback. Unknown outcome:
 stop and inspect the BSP and TR manually.
+
+## Full-stack evidence
+
+`fiori impact --project DIR --field Property` gives bounded static file/line
+candidates, not a complete dependency graph. `--binding NAME` checks an
+explicit RAP binding's service root; `--live` compares against runtime EDMX.
+`--transport TR --app BSP` collects request and task membership for WAPA
+and, if supplied, SRVB and matched SRVD. Other DDLS, DDLX and BDEF objects
+are candidates only. A missing match is a gap, not proof of absence from
+all transports. Pass the evidence to the separate transport gate; this
+command never authorizes release or claims to inspect dynamic bindings.

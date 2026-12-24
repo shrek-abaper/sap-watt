@@ -91,6 +91,7 @@ before using them and do not retry them through an older compatible CLI.
 | `fiori create` | --service ROOT or --metadata FILE, --app-id ID --entity SET --output NEW --ui5-version VERSION: generate List Report/Object Page | scalar |
 | `fiori preview` | --project DIR --mock or --live --resources DIR: foreground loopback server; private readiness URL, stop with Ctrl+C | scalar |
 | `fiori annotations` | --project DIR: declared local annotation targets, terms and paths | scalar |
+| `fiori impact` | --project DIR [--field NAME] [--binding SRVB] [--app BSP --transport TR] [--live]: static candidates, optional binding and TR membership evidence; not a release gate | scalar |
 | `fiori lint\|build` | --project DIR: isolated official UI5 tools; build requires absent dist | scalar |
 | `fiori list-apps` | --search PREFIX --top N: bounded TADIR WAPA list | scalar |
 | `fiori download` | --app BSP --output-file NEW.zip: runtime files only | scalar |

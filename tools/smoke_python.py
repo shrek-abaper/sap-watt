@@ -56,6 +56,9 @@ def main() -> int:
             executable = scripts / (command + (".exe" if os.name == "nt" else ""))
             if run(executable, "--version") != f"{command}, version {version}":
                 raise RuntimeError(f"{command} version mismatch")
+            doctor = json.loads(run(executable, "--format", "json", "fiori", "doctor"))
+            if not doctor["ok"] or doctor["data"]["sap_connection_required"]:
+                raise RuntimeError(f"{command} offline Fiori discovery failed")
         metadata = json.loads(run(python, "-c", """
 import importlib.metadata as m, json, sys
 from pathlib import Path

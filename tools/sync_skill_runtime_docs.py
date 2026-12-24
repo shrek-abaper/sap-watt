@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SKILLS = ["sap-adt-cli", "sap-transport-gate", "abap-code-review", "sap-integration-wiki"]
+SKILLS = ["sap-adt-cli", "sap-transport-gate", "abap-code-review", "sap-integration-wiki", "sap-fiori-dev"]
 
 BEGIN = "<!-- BEGIN GENERATED cli-setup -->"
 END = "<!-- END GENERATED cli-setup -->"
@@ -88,6 +88,10 @@ def render_readme_block(name: str, spec: dict, compat: dict) -> str:
     req = spec["cli_requirement"]
     rng = compat["cli"]["compatible_versions"]
     preferred = compat["cli"]["preferred_entry"]
+    if spec.get("feature_minimum"):
+        return (f"{BEGIN}\n{GEN_NOTE}\n\nOffline review needs no CLI. For Fiori commands use "
+                f"`sap-watt` or `sap-adt` >= {spec['feature_minimum']} and < 2.0.0. "
+                f"See [setup](references/setup.md).\n{END}")
     if req == "not-required":
         status = "This skill needs **no CLI** — it works fully offline."
     elif req == "conditional":

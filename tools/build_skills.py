@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Per-skill allowlist. Directories are copied recursively.
 ALLOWLIST: dict[str, list[str]] = {
+    "sap-fiori-dev": ["SKILL.md", "README.md", "LICENSE", "references/"],
     "sap-adt-cli": [
         "SKILL.md", "README.md", "README.zh-CN.md", "LICENSE",
         "references/",

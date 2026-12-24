@@ -28,6 +28,9 @@ Errors on stderr: `{ "ok": false, …, "error": {"code","message","http_status",
 | `objects` | search-object, get-package, where-used, activation inactive | `{objects:[{name,type,uri,package,description}]}`; where-used may add optional `usage_line`/`usage_uri` |
 | `rows` | run-sql, preview-data, odata-read --entity-set | `{columns:[{name,type}], rows:[[…]]}`; OData adds budgets, returned/limit_reached/truncated and non-followed pagination |
 | `scalar` | fiori doctor/capabilities/services/describe/export | JSON or text; executable paths, availability evidence, service list/binding, declared EDMX contract, or private ZIP path/manifest/hash. Partial evidence exits 1. |
+| `scalar` | fiori inspect/create/annotations/check/impact/lint/build | Project and static reference evidence, findings, or generated paths. `failed` or partial exits 1; no release decision. |
+| `scalar` | fiori list-apps/download/diff/verify/deploy | BSP registrations, runtime artifact hashes, differences or approved plan and readback. Unconfirmed mutation is `WRITE_INCOMPLETE`. |
+| `scalar` | fiori preview | Foreground process prints a session-local readiness URL, not a completed check. Keep private and stop after use. |
 | `records` | list-transports, get-transport, update-transport, remove-tr-object (dry-run) | list: `{transports:[{trkorr,description,status,status_text,owner,target,tasks}]}`; detail: `{transport,objects}`; update/dry-run: `{transport}` plus `meta.changes`/`verified`; removal dry-run adds `remove_objects` |
 | `findings` | syntax-check, check-source, run-unit-test, run-atc | `{findings:[{severity,text,line,uri}]}`; candidate check adds `status:passed/failed/unavailable`, source URI/hash/reports; Unit adds `test_classes`, `summary`, `evidence_gaps`; alerts retain kind/details/stack |
 | `dumps` | get-dump | `{id,uri,detail_available,fallback,header,termination,sections,text,source,stack,evidence_gaps}`; unsupported detail falls back to ST22 |
