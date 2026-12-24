@@ -108,7 +108,7 @@ Both review skills produce a Markdown report with severity-ranked findings and a
 
 ## Quick start
 
-Two independent steps: install the skills into your agent, and — only if you need live SAP access — install and configure the CLI.
+Choose the skills you need. Reviewing supplied files needs no CLI. Install the CLI to run engineering commands, and configure an SAP profile only for live access.
 
 ### 1. Add the skills
 
@@ -121,13 +121,15 @@ Two independent steps: install the skills into your agent, and — only if you n
 
 The skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing users of the `sap-engineering` marketplace must [migrate to `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
 
-**WorkBuddy** users can find the four skills in its skill market / SkillHub. Start with the [WorkBuddy guide](docs/agents/workbuddy.md) for the publisher's SkillHub space, installation and a first offline task. Manual import is a fallback; installing a skill does not install the CLI.
+**WorkBuddy** lists four skills on [SkillHub](docs/agents/workbuddy.md). For Fiori, manually import the complete [`sap-fiori-dev` folder](skills/sap-fiori-dev/). Installing a skill does not install the CLI.
 
 **Other agents** load plain `SKILL.md` folders: copy the complete skill folder — references included, not just `SKILL.md` — into the directory your agent scans. Some discover `~/.agents/skills/`; others use their own directory or an import UI. See [docs/agents/generic-skills.md](docs/agents/generic-skills.md) for the documented flows and [Supported agents](#supported-agents) below.
 
-### 2. Install the CLI (only for live SAP access)
+### 2. Install the CLI for engineering commands
 
 `sap-adt-cli` needs the CLI for every online operation, and `sap-transport-gate` needs it for online transport collection. `abap-code-review` and `sap-integration-wiki` never do.
+
+**Fiori development:** Check `sap-watt --version` and `sap-watt fiori --help` first. Fiori commands require CLI 1.7.2+ (or compatible `sap-adt`). Local manifest inspection and contract checks need no SAP connection. Generation, mock preview, lint and build also require the [optional Node.js engine](docs/development/fiori.md) (Node.js 22.13+), even with the Python CLI. Live reads reuse your SAP profile; Gateway access is independent of ADT access.
 
 With Node.js ≥ 18 (no Python required for this channel):
 
@@ -173,8 +175,15 @@ the `sap-adt` name. See the [migration guide](docs/installation/runtime-setup.md
 
 ## Usage examples
 
-See [on-premise Fiori development](docs/development/fiori.md) for Gateway
-discovery, metadata export and optional List Report generation and preview.
+**Check an existing Fiori project** against its local metadata, then compare it with DEV using the same profile as ABAP development:
+
+```bash
+sap-watt fiori inspect --project ./orders
+sap-watt fiori check --project ./orders
+sap-watt --profile dev fiori check --project ./orders --live
+```
+
+See [on-premise Fiori development](docs/development/fiori.md) for Gateway discovery, EDMX export, List Report generation and preview.
 
 These are example requests, not recorded runs.
 
@@ -277,6 +286,8 @@ ECC 6.0 and S/4HANA are the target systems. Online use requires the ADT services
 
 ### Safety defaults
 
+- **BSP deployment is experimental and DEV-only.** It requires `allow_fiori_deploy` on the selected profile, `allow_transport` and fresh interactive confirmation. `allow_write` alone is insufficient. Preview with `fiori deploy --dry-run`; there is no unattended deployment mode.
+
 - **Read-only by default.** Writes, activation and transport release require the capability to be enabled in the profile and a fresh `[y/N]` preview for each operation. `--yes` exists for trusted automation; it is not a blanket approval. A profile marked `environment=prd` refuses all write-class operations regardless of flags.
 - **Debug permission is independent.** `allow_debug` defaults to false; source writes can stay disabled. Non-production and per-action confirmation still apply. Debug execution can let the target write business data; this is not a read-only sandbox.
 - **ABAP execution is separately authorized.** `run-class`, `run-report` and `run-abap` require independent `allow_execute`, non-PRD and fresh approval. `--yes` requires a reviewed dry-run plan hash. From CLI 1.6.4, snippets use an owned temporary Class in `$TMP` under execution authorization without requiring `allow_write`; generic source-write commands remain gated. SAP development permissions are still needed, and execution may change business data even with source writes disabled. No native RFC dependency, automatic COMMIT, rollback or execution replay. Unknown execution may leave a temporary object for operator inspection.
@@ -326,13 +337,14 @@ Direction, not commitments; each item ships only with offline regression and rea
 | [docs/design-principles.md](docs/design-principles.md) | Evidence semantics, authorization mechanisms, tool boundaries, verification limits and compatibility |
 | [docs/installation/](docs/installation/) | CLI channels (npm, npx, PyPI, portable, source), credential precedence, readiness checks, diagnostics matrix |
 | [docs/agents/](docs/agents/) | Claude Code plugin, WorkBuddy / SkillHub onboarding and generic `SKILL.md` agent guidance |
+| [On-premise Fiori development](docs/development/fiori.md) | Gateway services, local UI5 tooling, read-only preview and controlled DEV deployment |
 | [docs/authentication/](docs/authentication/) | SAP↔AI authentication playbook: Basic, SPNEGO, X.509, OIDC/OAuth2, gateway and client patterns (synced copy; authoritative version in `sap-functional-skill`) |
 | [docs/development/](docs/development/) | Architecture, build and release tooling, migration notes, archived refactor history |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local test baseline, secret scanning, WSL/DPAPI verification checklist |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
-Each skill also has its own README and references: [`sap-adt-cli`](skills/sap-adt-cli/), [`abap-code-review`](skills/abap-code-review/), [`sap-transport-gate`](skills/sap-transport-gate/), [`sap-integration-wiki`](skills/sap-integration-wiki/).
+Each skill also has its own README and references: [`sap-adt-cli`](skills/sap-adt-cli/), [`sap-fiori-dev`](skills/sap-fiori-dev/), [`abap-code-review`](skills/abap-code-review/), [`sap-transport-gate`](skills/sap-transport-gate/), [`sap-integration-wiki`](skills/sap-integration-wiki/).
 
 ---
 

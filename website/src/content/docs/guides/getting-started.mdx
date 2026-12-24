@@ -1,13 +1,13 @@
 ---
 title: 选择你的第一条路径
-description: 不连接 SAP 先体验离线审查，或安装 Watt CLI 开始受控的在线工程工作。
+description: 选择离线审查、连接 SAP 或检查本地 Fiori 工程。
 ---
 
 import { Steps, LinkCard } from '@astrojs/starlight/components';
 import compatibility from '../../../../../compatibility.json';
 
 Watt 由 **CLI、Skills 与你选择的 AI Agent** 协同工作，不内嵌大模型。
-你不需要一次安装所有组件：离线审查只需 Skills；在线操作才需要 CLI 和 SAP 连接。
+审阅已有材料只需 Skills。执行工程命令需要 CLI，但本地处理 Fiori 工程无需连接 SAP。
 
 ## 路径 A：不连接 SAP，先体验
 
@@ -81,6 +81,19 @@ Watt 由 **CLI、Skills 与你选择的 AI Agent** 协同工作，不内嵌大�
 
 <LinkCard title="完整安装与运行准备" href="/sap-watt/installation/runtime/" description="平台支持、安装渠道、兼容范围、配置优先级和诊断矩阵" />
 
+## 路径 C：检查本地 Fiori 工程
+
+按路径 B 的第一步安装 CLI，用 `sap-watt --version` 和 `sap-watt fiori --help` 确认支持 Fiori（1.7.2+）。如果工程中已有本地 EDMX，可直接运行：
+
+```bash
+sap-watt fiori inspect --project ./orders
+sap-watt fiori check --project ./orders
+```
+
+生成应用、Mock 预览、Lint 和构建另需可选引擎（Node.js 22.13+）。在线联调复用已有 SAP Profile；ADT 可用不代表 Gateway 服务已发布或已授权。
+
+<LinkCard title="本地部署环境的 Fiori 开发" href="/sap-watt/reference/workflows/fiori/" description="安装可选引擎，从 OData 服务生成应用，区分 Mock、只读联调与 BSP 交付" />
+
 ## 已经使用 sap-adt？
 
 继续使用即可。兼容的 `sap-adt` 与 `sap-watt` 使用相同子命令与配置，一次任务保持同一个命令前缀。
@@ -89,6 +102,7 @@ Watt 由 **CLI、Skills 与你选择的 AI Agent** 协同工作，不内嵌大�
 ## 开启写入、执行或调试之前
 
 默认只读。源码写入、传输变更、执行和调试有各自独立的授权边界。
+实验性 BSP 部署仅限 DEV，要求 Profile 独立开启 `allow_fiori_deploy`、具备 `allow_transport` 并逐次交互确认。
 执行和调试可能改变业务数据，即使源码写入被禁用也一样。不要为了完成一次诊断而自动升级权限。
 
 <LinkCard title="理解安全边界" href="/sap-watt/principles/" description="证据优先、明确授权、结果验证与人工责任" />

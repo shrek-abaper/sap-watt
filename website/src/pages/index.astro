@@ -20,7 +20,7 @@ const capabilities = [
   { icon: '✓', title: '质量验证', text: '语法与 ATC · Unit 回归 · 质量证据', commands: ['run-atc', 'run-unit-test', 'quality-check'] },
   { icon: '↳', title: '诊断与执行', text: 'Dump 取证 · 受控执行 · 实验性调试', commands: ['diagnose', 'run-function', 'debug …'] },
   { icon: '⇄', title: '传输与交付', text: '材料采集 · 差异与风险 · 证据打包', commands: ['transport collect', 'transport analyze', 'delivery pack'] },
-  { icon: '▤', title: '数据与集成观察', text: 'SELECT 预览 · 配置比较 · 只读 OData', commands: ['run-sql', 'config-data compare', 'odata-read'] },
+  { icon: '▤', title: '数据与 Fiori 开发', text: '数据预览 · OData 契约 · 应用生成', commands: ['run-sql', 'fiori check', 'fiori create'] },
 ];
 ---
 
@@ -132,7 +132,7 @@ const capabilities = [
       <section class="section shell" id="capabilities" aria-labelledby="capabilities-title">
         <div class="section-heading">
           <div><p class="eyebrow">AVAILABLE TODAY</p><h2 id="capabilities-title">愿景有方向，<br />能力有边界。</h2></div>
-          <div class="section-intro"><p>当前以 ADT / ABAP 为基础，<br />已提供以下工程能力。</p><a class="text-link" href={href('guides/capabilities/')}>查看能力与四个 Skills <span aria-hidden="true">↗</span></a></div>
+          <div class="section-intro"><p>从 ADT / ABAP 到 Fiori 应用，<br />在线操作复用同一套 SAP 配置。</p><a class="text-link" href={href('guides/capabilities/')}>查看能力与五个 Skills <span aria-hidden="true">↗</span></a></div>
         </div>
         <div class="capability-grid">
           {capabilities.map((item) => (

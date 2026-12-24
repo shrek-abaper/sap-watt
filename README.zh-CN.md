@@ -95,7 +95,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 
 ## 快速开始
 
-这里有两件相互独立的事：把 Skill 装进你的 Agent；只在需要访问真实 SAP 系统时，安装并配置 CLI。
+按任务选择 Skill。审阅已有材料不需要 CLI；执行工程命令需要安装 CLI，只有访问真实 SAP 系统时才需要配置 SAP Profile。
 
 ### 1. 安装 Skill
 
@@ -108,13 +108,15 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 
 Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。使用旧 `sap-engineering` 市场的用户需要[迁移到 `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
 
-**WorkBuddy** 可在技能市场 / SkillHub 搜索这四个 Skill。发布者的 SkillHub 空间、安装步骤与首次离线体验见 [WorkBuddy 接入指南](docs/agents/workbuddy.md)。手动导入作为备用方式；安装 Skill 不会同时安装 CLI。
+**WorkBuddy** 的 [SkillHub 市场](docs/agents/workbuddy.md)已上架四个 Skill。使用 Fiori 时，请手动导入完整的 [`sap-fiori-dev` 目录](skills/sap-fiori-dev/)。安装 Skill 不会同时安装 CLI。
 
 **其他 Agent** 直接加载 `SKILL.md` 目录：把完整的 Skill 目录（含 `references/`，不能只复制 `SKILL.md`）放入你的 Agent 会扫描的位置。部分工具读取 `~/.agents/skills/`，另一些使用自己的目录或导入界面。具体流程见 [docs/agents/generic-skills.md](docs/agents/generic-skills.md)，以及下方的[支持的 Agent](#支持的-agent)。
 
-### 2. 安装 CLI（仅在需要在线访问 SAP 时）
+### 2. 安装 CLI，执行工程命令
 
 `sap-adt-cli` 的所有在线操作都需要 CLI；`sap-transport-gate` 的在线采集需要 CLI。`abap-code-review` 与 `sap-integration-wiki` 始终不需要。
+
+**Fiori 开发：** 先用 `sap-watt --version` 和 `sap-watt fiori --help` 确认命令可用。Fiori 命令需要 CLI 1.7.2+，也可使用兼容的 `sap-adt`。本地检查清单和服务契约无需连接 SAP。生成应用、Mock 预览、Lint 和构建还需要[可选 Node.js 引擎](docs/development/fiori.md)（Node.js 22.13+），即使通过 Python 安装 CLI 也一样。在线读取复用已有 SAP Profile，但 ADT 可用不代表已获得 Gateway 权限。
 
 已安装 Node.js ≥ 18 时（该渠道不需要 Python）：
 
@@ -157,6 +159,16 @@ sap-watt credentials doctor   # 显示当前使用的密钥库后端，不输出
 ---
 
 ## 使用示例
+
+**检查已有 Fiori 工程**：先用本地元数据检查，再复用 ABAP 开发的 DEV Profile 对照真实服务。
+
+```bash
+sap-watt fiori inspect --project ./orders
+sap-watt fiori check --project ./orders
+sap-watt --profile dev fiori check --project ./orders --live
+```
+
+服务发现、EDMX 导出、List Report 生成和预览见[本地部署环境的 Fiori 开发指南](docs/development/fiori.md)。
 
 以下是示例请求，不是实际运行记录。
 
@@ -253,6 +265,8 @@ Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 
 ### 安全默认值
 
+- **BSP 部署是实验性能力，仅限 DEV。** 需要选定 Profile 的独立权限 `allow_fiori_deploy`、传输权限 `allow_transport` 和当次交互确认。仅有 `allow_write` 不够。先用 `fiori deploy --dry-run` 预览，不支持无人值守部署。
+
 - **默认只读。** 写入、激活与传输请求发布需要在 Profile 中开启能力，并且每次操作都重新确认 `[y/N]`。`--yes` 面向可信自动化，不是一次性总授权。标记为 `environment=prd` 的 Profile 会拒绝所有写类操作，与开关无关。
 - **调试独立授权。** `allow_debug` 默认关闭，源码写权限可保持关闭；仍限制非生产环境并逐次确认。调试会推进目标程序，可能产生业务写入，并不是只读沙箱。
 - **ABAP 执行独立授权。** CLI 1.6.3 起提供 `run-class`、`run-report`、`run-abap`，要求独立 `allow_execute`、非生产环境和当次确认；`--yes` 必须绑定已审阅的 dry-run 计划 hash。CLI 1.6.4 起，片段使用的调用专属 `$TMP` 临时 Class 生命周期纳入执行授权，不再要求 `allow_write`，通用源码写命令仍受该开关控制。SAP 账号仍需临时对象开发权限；关闭源码写开关不代表执行不会修改业务数据。不依赖原生 RFC，不自动 COMMIT、回滚或重放；执行状态未知时可能保留临时对象供人工检查。详见[执行说明](skills/sap-adt-cli/references/execution.md)。
@@ -299,13 +313,14 @@ Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 | [docs/design-principles.md](docs/design-principles.md#中文工程约束) | 证据语义、授权机制、工具边界、验证范围与兼容约束 |
 | [docs/installation/](docs/installation/) | CLI 安装渠道（npm、npx、PyPI、便携包、源码）、凭据优先级、就绪检查与诊断矩阵 |
 | [docs/agents/](docs/agents/) | Claude Code 插件、WorkBuddy / SkillHub 接入与通用 `SKILL.md` Agent 说明 |
+| [本地部署环境的 Fiori 开发](docs/development/fiori.md) | Gateway 服务、本地 UI5 工具、只读联调与受控 DEV 部署 |
 | [docs/authentication/](docs/authentication/) | SAP↔AI 认证手册：Basic、SPNEGO、X.509、OIDC/OAuth2、网关与客户端模式（同步副本，权威版本在 `sap-functional-skill`） |
 | [docs/development/](docs/development/) | 架构、构建与发布工具、迁移说明、已归档的重构历史 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 本地测试基线、密钥扫描、WSL/DPAPI 验证清单 |
 | [SECURITY.md](SECURITY.md) | 漏洞报告方式 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
 
-每个 Skill 也有自己的 README 与参考资料：[`sap-adt-cli`](skills/sap-adt-cli/)、[`abap-code-review`](skills/abap-code-review/)、[`sap-transport-gate`](skills/sap-transport-gate/)、[`sap-integration-wiki`](skills/sap-integration-wiki/)。
+每个 Skill 也有自己的 README 与参考资料：[`sap-adt-cli`](skills/sap-adt-cli/)、[`sap-fiori-dev`](skills/sap-fiori-dev/)、[`abap-code-review`](skills/abap-code-review/)、[`sap-transport-gate`](skills/sap-transport-gate/)、[`sap-integration-wiki`](skills/sap-integration-wiki/)。
 
 ---
 

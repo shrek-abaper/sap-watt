@@ -19,6 +19,7 @@ export const documents = [
   ['principles', 'docs/design-principles.md', '设计理念与工程边界'],
   ['reference/commands', 'skills/sap-adt-cli/references/command-index.md', '完整 CLI 清单'],
   ['reference/contracts', 'skills/sap-adt-cli/references/output-contract.md', '输出与错误契约'],
+  ['reference/workflows/fiori', 'docs/development/fiori.md', '本地部署环境的 Fiori 开发'],
   ...readdirSync(path.join(root, 'skills/sap-adt-cli/references'))
     .filter((name) => name.endsWith('.md') &&
       !['setup.md', 'command-index.md', 'output-contract.md'].includes(name))

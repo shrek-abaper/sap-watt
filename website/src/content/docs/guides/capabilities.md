@@ -1,6 +1,6 @@
 ---
 title: 能力与 Skills
-description: Watt 当前支持的 SAP 工程场景、四个 Skills 及对应 CLI 入口。
+description: Watt 当前支持的 SAP 工程场景、五个 Skills 及对应 CLI 入口。
 ---
 
 ## 一个底座，三类职责
@@ -25,15 +25,17 @@ Watt **面向 SAP 全生命周期演进**，当前以 ADT / ABAP 为基础，不
 | 诊断与执行 | Dump 与诊断取证、SQLM/ST05/Trace/工作进程证据、显式 ABAP/函数执行、实验性调试 | `get-dump`、`diagnose`、`runtime sqlm`、`runtime st05`、`runtime trace`、`runtime workprocesses`、`run-abap`、`run-function`、`debug …` |
 | 传输与交付 | 材料采集、差异与静态风险分析、只读请求检查、跨系统对象比较、交付证据打包 | `transport collect`、`transport diff`、`transport check`、`transport analyze`、`transport compare`、`delivery pack` |
 | 数据与集成观察 | 参数化 CDS/DDIC 预览、配置快照与比较、只读 RAP/OData 检查 | `preview-data`、`run-sql`、`config-data read`、`config-data compare`、`get-rap`、`odata-read` |
+| [Fiori 开发](/sap-watt/reference/workflows/fiori/) | Gateway 服务发现、List Report 生成、Mock 与只读联调、注解检查、BSP 和传输影响分析 | `fiori services`、`fiori create`、`fiori preview`、`fiori check`、`fiori impact` |
 
 在线能力取决于 CLI 版本、SAP 端点与权限。调试仍为实验性；静态影响分析不证明动态依赖完整，
 跨系统对象比较不预测实际导入结果，OData 读取不包含服务发布或业务写入。
 
-## 四个 Skills
+## 仓库中的五个 Skills
 
 | Skill | 适用任务 | 是否需要 SAP 连接 |
 |---|---|---|
 | [`sap-adt-cli`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-adt-cli) | 在线开发、诊断、测试、传输查询与差异取证，不作发布决策 | 在线操作需要 CLI 与连接；解释已有材料不需要 |
+| [`sap-fiori-dev`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-fiori-dev) | 从 SEGW 或 RAP 服务生成 Fiori elements 应用，排查 SAPUI5 绑定和交付问题 | 本地工程可离线处理；在线复用 SAP Profile，Gateway 权限需单独核实 |
 | [`abap-code-review`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/abap-code-review) | 从九个维度审查提供的 ABAP 源码，不代表整个传输请求的评估 | 不需要，由你提供源码 |
 | [`sap-transport-gate`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-transport-gate) | 评估传输请求能否进入 QAS 或生产环境，报告风险和证据缺口，不执行传输 | 离线材料不需要；在线采集才需要 |
 | [`sap-integration-wiki`](https://github.com/shrek-abaper/sap-watt/tree/main/skills/sap-integration-wiki) | 为 Java、Python、.NET、Node.js、BTP 等提供 SAP 集成选型与排障指导，不操作在线系统 | 不需要 |

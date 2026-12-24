@@ -18,7 +18,8 @@ files from different skills into one directory.
 ## B. From a release
 
 CLI releases also publish `<skill>-<plugin_version>.zip` (docs-only snapshots).
-The Claude plugin archive contains all four, including in plugin-only releases.
+The skills included in a Claude plugin archive depend on the release.
+If `sap-fiori-dev` is missing, copy its complete source folder as described above.
 Starting at 1.4.2 the archive is named `sap-watt-skills-<plugin_version>.zip`.
 
 ## Runtime expectations
@@ -26,6 +27,8 @@ Starting at 1.4.2 the archive is named `sap-watt-skills-<plugin_version>.zip`.
 - `sap-adt-cli` and `sap-transport-gate` (online collection) need the CLI;
   offline review and knowledge tasks do not.
 - `abap-code-review` and `sap-integration-wiki` never need a CLI.
+- Reviewing supplied Fiori files needs no CLI. [Fiori commands](../development/fiori.md)
+  require CLI 1.7.2+, even for local projects.
 - The agent's shell may be a sandbox that cannot see the user's desktop
   install — check, ask, and never reinstall blindly.
 

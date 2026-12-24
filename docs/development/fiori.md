@@ -1,12 +1,12 @@
 # On-premise Fiori development (CLI 1.7.2+)
 
-Use either `sap-watt` or `sap-adt` throughout. Online reads share the selected
+Use either `sap-watt` or `sap-adt` (CLI 1.7.2+) throughout. Online reads share the selected
 profile and keystore. No BTP destination, second password store or MCP required.
 Start with `--profile dev fiori capabilities`; a missing catalog is not evidence
 that every service is missing. Check `fiori services --search NAME` or
 `fiori services --binding BINDING`. Use an actual same-origin service root.
 
-For generation and mock preview only, install the optional adapter from a
+For generation, mock preview, lint and build, install the optional adapter from a
 trusted checkout of the matching release (Node 22.13+):
 
 ```bash
