@@ -172,6 +172,9 @@ the `sap-adt` name. See the [migration guide](docs/installation/runtime-setup.md
 
 ## Usage examples
 
+See [on-premise Fiori development](docs/development/fiori.md) for Gateway
+discovery, metadata export and optional List Report generation and preview.
+
 These are example requests, not recorded runs.
 
 **Review code you already have (no SAP connection):**

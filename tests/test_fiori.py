@@ -29,6 +29,35 @@ class FioriTests(Base):
     def invoke(self, *args):
         return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
 
+    def test_offline_generation_checks_entity_and_existing_directory_before_engine(self):
+        with TemporaryDirectory() as tmp, patch.object(self.client, "make_adt_request") as http, \
+                patch.object(self.cli.fiori_project, "engine") as engine:
+            xml = Path(tmp) / "data.xml"
+            xml.write_text(V4)
+            args = ["create", "--metadata", str(xml), "--app-id", "demo.test",
+                    "--ui5-version", "1.96.1"]
+            for entity, out in (("Missing", "app"), ("Orders", ".")):
+                result = self.invoke(*args, "--output", str(Path(tmp) / out), "--entity", entity)
+                self.assertNotEqual(result.exit_code, 0)
+            engine.assert_not_called()
+            http.assert_not_called()
+
+    def test_optional_engine_generates_v2_and_v4_without_login(self):
+        project = self.cli.fiori_project
+        if not (project.engine_path() / "node_modules").is_dir():
+            self.skipTest("Optional Node engine not installed")
+        with TemporaryDirectory() as tmp, patch.object(self.client, "make_adt_request") as http:
+            for doc, name in ((V2, "Items"), (V4, "Orders")):
+                xml = Path(tmp) / "data.xml"
+                xml.write_text(doc)
+                out = Path(tmp) / name
+                result = self.invoke("create", "--metadata", str(xml), "--app-id", "demo.test",
+                                     "--ui5-version", "1.96.1", "--output", str(out), "--entity", name)
+                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertIn(name, project.inspect(out)["entities"])
+                self.assertIn('src="/resources/sap-ui-core.js"', (out / "webapp/index.html").read_text())
+            http.assert_not_called()
+
     def test_v4_alias_export_never_follows_reference_or_replaces_archive(self):
         with TemporaryDirectory() as tmp, patch.object(
                 self.client, "make_adt_request", return_value=Response(V4)) as request:

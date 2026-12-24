@@ -14,6 +14,7 @@ from sap_adt.adt import handlers
 from sap_adt.adt import source_write
 from sap_adt.adt import development, rap, unit_regression
 from sap_adt.fiori import services as fiori
+from sap_adt.fiori import project as fiori_project
 from sap_adt.adt.source_parts import PARTS, source_path
 from sap_adt.config import (
     run_configure_wizard,
@@ -140,7 +141,9 @@ def _profile_name():
     """Best-effort active profile name for the envelope; never blocks output."""
     try:
         command = _command_path()
-        if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack")):
+        if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack",
+                                                     "fiori doctor", "fiori inspect", "fiori preview")
+                or (command == "fiori create" and click.get_current_context().params.get("metadata"))):
             return None
     except RuntimeError:
         pass
@@ -2793,6 +2796,36 @@ def fiori_describe(service):
 def fiori_export(service, output_file):
     """Create a new private ZIP with metadata.xml, contract.json and manifest.json."""
     _fiori_output(fiori.metadata, service=service, output_file=output_file)
+
+
+@fiori_group.command("inspect")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+def fiori_inspect(project):
+    """Read the local UI5 manifest without executing project code."""
+    _fiori_output(fiori_project.inspect, project=project)
+
+
+@fiori_group.command("create")
+@click.option("--service", help="SAP root or V2 name; with --metadata only a relative path is accepted.")
+@click.option("--metadata", type=click.Path(exists=True, dir_okay=False))
+@click.option("--entity", required=True)
+@click.option("--app-id", required=True)
+@click.option("--output", required=True, type=click.Path(file_okay=False))
+@click.option("--ui5-version", required=True, help="Target SAPUI5 version (x.y.z).")
+@click.option("--template", type=click.Choice(["list-report"]), default="list-report")
+def fiori_create(**options):
+    """Generate a List Report/Object Page using the optional Fiori engine."""
+    _fiori_output(fiori_project.create, **options)
+
+
+@fiori_group.command("preview")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--mock", is_flag=True, default=True, help="Use local synthetic data.")
+@click.option("--port", type=click.IntRange(1024, 65535), default=8080)
+@click.option("--resources", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+def fiori_preview(mock, **options):
+    """Serve webapp and mock OData on loopback until interrupted."""
+    _fiori_output(fiori_project.preview, **options)
 
 
 @cli.command("odata-read", help_group=_DATA_HELP,

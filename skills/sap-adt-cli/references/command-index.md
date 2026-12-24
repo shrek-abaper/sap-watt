@@ -87,6 +87,9 @@ before using them and do not retry them through an older compatible CLI.
 | `get-rap <cds\|bdef\|srvd\|srvb\|ddlx\|drul\|dtdc> <N>` | explicit CDS/RAP and related sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
 | `odata-read <SERVICE_ROOT> [--entity-set E] [--top N] [--max-bytes N]` | same-origin runtime metadata or bounded entity GET; no actions, redirects, arbitrary query or next-page traversal | scalar\|rows |
 | `fiori doctor` | locate Node/npm locally (Fiori group: 1.7.2+, JSON/text only) | scalar |
+| `fiori inspect` | --project DIR: local manifest, data sources, entities and UI5 version | scalar |
+| `fiori create` | --service ROOT or --metadata FILE, --app-id ID --entity SET --output NEW --ui5-version VERSION: generate List Report/Object Page | scalar |
+| `fiori preview` | --project DIR --mock --resources DIR: foreground loopback server; readiness URL, stop with Ctrl+C | scalar |
 | `fiori capabilities` | component releases, UI5 version and V2/V4 catalog metadata; unknown is not unsupported | scalar |
 | `fiori services [--search NAME] [--top N] [--binding NAME]` | one bounded Gateway page or an explicit RAP binding instead | scalar |
 | `fiori describe` | --service ROOT or SAP namespace V2 name: declared EDMX contract | scalar |
