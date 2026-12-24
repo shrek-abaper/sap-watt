@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+import time
 
 from .. import config
 from ..identity import command_name
@@ -81,11 +82,27 @@ def _supported(version, node_range):
     return False
 
 
+def _move(source, destination):
+    # Windows scanners can briefly hold freshly extracted npm files open.
+    for attempt in range(6):
+        try:
+            return source.rename(destination)
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32) or attempt == 5:
+                raise
+            time.sleep(0.1 * (attempt + 1))
+
+
 def _install(root, npm):
     config.CONFIG_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     root.parent.mkdir(mode=0o700, exist_ok=True)
-    with TemporaryDirectory(dir=root.parent) as tmp:
-        stage = Path(tmp) / "new"
+    # Cleanup must reach nested npm files beyond MAX_PATH, but npm.cmd needs a normal cwd.
+    parent = str(root.parent)
+    if os.name == "nt" and not parent.startswith("\\\\?\\"):
+        parent = "\\\\?\\UNC\\" + parent[2:] if parent.startswith("\\\\") else "\\\\?\\" + parent
+    with TemporaryDirectory(dir=parent) as tmp:
+        work = root.parent / Path(tmp).name
+        stage = work / "new"
         stage.mkdir(mode=0o700)
         for name in FILES:
             shutil.copyfile(BUNDLE / name, stage / name)
@@ -99,16 +116,16 @@ def _install(root, npm):
         if not _complete(stage):
             raise ValueError("Incomplete Fiori installation; check npm configuration.")
         # Never run npm ci against a working installation.
-        previous = Path(tmp) / "previous"
+        previous = work / "previous"
         if root.is_symlink() or (root.exists() and not root.is_dir()):
             raise ValueError("Expected a managed engine directory")
         if root.exists():
-            root.rename(previous)
+            _move(root, previous)
         try:
-            stage.rename(root)
+            _move(stage, root)
         except OSError:
             if previous.exists():
-                previous.rename(root)
+                _move(previous, root)
             raise
 
 
@@ -136,7 +153,11 @@ def setup(check=False, upgrade=False, *, confirm=None):
         elif confirm is not None and not confirm(root):
             problem = f"Optional Fiori engine not installed. {hint}"
         else:
-            _install(root, npm)
+            try:
+                _install(root, npm)
+            except OSError as exc:
+                raise ValueError("Local Fiori installation failed. Check directory permissions, "
+                                 f"disk space and open files. {hint}") from exc
     if problem and not check:
         raise ValueError(problem)
     return {"status": "failed" if problem else "ready", "path": str(root),

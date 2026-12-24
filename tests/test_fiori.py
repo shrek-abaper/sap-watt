@@ -89,6 +89,14 @@ class FioriTests(Base):
             if os.name != "nt":
                 self.assertEqual(setup.config.CONFIG_DIR.stat().st_mode & 0o077, 0)
             self.assertEqual([call.args[0][0] for call in process.call_args_list], ["npm", "node", "node"])
+            root = setup.engine_path()
+            base = Path("\\\\?\\" + str(root)) if os.name == "nt" else root
+            deep = base / "node_modules" / ("a" * 120) / ("b" * 120)
+            deep.mkdir(parents=True)
+            (deep / "old.js").touch()
+            refreshed = self.invoke("setup", "--upgrade")
+            self.assertEqual(refreshed.exit_code, 0, refreshed.output)
+            self.assertEqual(list(root.parent.iterdir()), [root])
             process.side_effect = subprocess.CalledProcessError(1, ["npm"])
             self.assertNotEqual(self.invoke("setup", "--upgrade").exit_code, 0)
             self.assertEqual(self.invoke("setup", "--check").exit_code, 0)
