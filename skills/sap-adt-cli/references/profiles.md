@@ -26,6 +26,11 @@ when `active_profile` is unset.
 
 ## Per-profile environment and capability flags
 
+`configure --profile NAME --allow-fiori-deploy` is a separate, default-off
+DEV-only permission (1.7.2+). Never enable it automatically. BSP deployment
+also needs transport authorization and a new interactive confirmation. No
+environment override, inherited deployment flag or unattended approval.
+
 Each profile section carries `environment` (`dev|qas|prd`) and its own
 `allow_write`/`allow_transport`/`allow_debug` flags. `configure --environment N` and
 `configure --allow-write/--allow-transport` write the **profile section**

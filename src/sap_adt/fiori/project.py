@@ -38,6 +38,37 @@ def engine(operation, **options):
                                 timeout=None if operation == "mock" else 90)
         if result.returncode:
             raise ValueError(f"Fiori engine {operation} failed (exit {result.returncode})")
+        return result.stdout
+
+
+def tooling(project, task):
+    info = inspect(project)
+    root = Path(info["webapp"])
+    if any(p.is_symlink() for p in root.rglob("*")):
+        raise ValueError("UI5 tooling requires regular project files")
+    dest = root.parent / "dist"
+    if task == "build" and (dest.exists() or dest.is_symlink()):
+        raise ValueError("Move the previous dist directory before building")
+    with TemporaryDirectory(dir=root.parent) as tmp:
+        stage = Path(tmp).resolve()
+        shutil.copytree(root, stage / "webapp")
+        (stage / "package.json").write_text('{"name":"watt-build","version":"1.0.0"}')
+        (stage / "ui5.yaml").write_text(
+            'specVersion: "4.0"\nmetadata:\n  name: watt-build\ntype: application\n'
+            'builder:\n  resources:\n    excludes: ["/test/**", "/localService/**"]\n')
+        result = engine(task, project=str(stage), dest=str(stage / "dist"))
+        if task == "lint":
+            reports = json.loads(result)
+            for report in reports:
+                path = Path(report["filePath"])
+                if path.is_relative_to(stage):
+                    report["filePath"] = str(root.parent / path.relative_to(stage))
+            return {"reports": reports, "status": "failed" if any(
+                row.get("errorCount") for row in reports) else "passed"}
+        if read_json(stage / "dist/manifest.json")["sap.app"]["id"] != info["app_id"]:
+            raise ValueError("Build app ID mismatch")
+        (stage / "dist").rename(dest)
+        return {"path": str(dest), "app_id": info["app_id"], "status": "built"}
 
 
 def local_file(root, relative):

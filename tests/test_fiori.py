@@ -1,8 +1,9 @@
 """Offline OP Fiori contract and connection-boundary checks."""
 import json
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from click.testing import CliRunner
@@ -28,6 +29,56 @@ V2 = """<Edmx xmlns="http://schemas.microsoft.com/ado/2007/06/edmx" Version="1.0
 class FioriTests(Base):
     def invoke(self, *args):
         return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
+
+    def test_bsp_archive_rejects_traversal_and_diff_accounts_for_deletion(self):
+        repo = self.cli.fiori_repository
+        raw = BytesIO()
+        with ZipFile(raw, "w") as z:
+            z.writestr("../x", "not runtime")
+        with self.assertRaises(ValueError):
+            repo.snapshot(raw.getvalue())
+        delta = repo.changes({"a": "1", "b": "1"}, {"b": "2", "c": "3"})
+        self.assertEqual(delta, {"added": ["c"], "changed": ["b"], "deleted": ["a"]})
+
+    def test_deploy_rejects_unattended_and_non_profile_permissions(self):
+        repo = self.cli.fiori_repository
+        with patch.object(self.client, "make_adt_request") as request:
+            result = self.invoke("deploy", "--project", ".", "--app", "ZAPP",
+                                 "--package", "ZPKG", "--transport", "DEVK900001")
+            self.assertNotEqual(result.exit_code, 0)
+            for flag in ({"environment": "prd"}, {"environment": "qas"}, {"from_environment": True},
+                         {"allow_fiori_deploy": False}, {"allow_transport": False}):
+                cfg = self.cli.SapConfig("https://sap.invalid", "DEV", "", "100", profile_name="dev",
+                                         allow_transport=True, allow_fiori_deploy=True)
+                for key, value in flag.items():
+                    setattr(cfg, key, value)
+                with self.client.connection_scope(cfg):
+                    self.assertTrue(repo.deploy(".", "ZAPP", "ZPKG", "DEVK900001", True, Mock()).is_error)
+            request.assert_not_called()
+
+    def test_bsp_deploy_preview_once_and_unknown_outcome(self):
+        repo = self.cli.fiori_repository
+        cfg = self.cli.SapConfig("https://sap.invalid", "DEV", "", "100", profile_name="dev",
+                                 allow_transport=True, allow_fiori_deploy=True)
+        tr = {"transport": {"trkorr": "DEVK900001", "status": "D", "owner": "DEV"}}
+        metadata = self.h.AdtResult(data={"entity_sets": ["Repositories"]})
+        confirm = Mock()
+        with self.client.connection_scope(cfg), patch.object(self.h, "_transport_detail", return_value=(None, tr)), \
+                patch.object(self.rap, "read_odata", return_value=metadata), \
+                patch.object(repo, "artifact", return_value=(b"zip", {"file": "abc"}, "a.b")), \
+                patch.object(repo, "remote", side_effect=self.client.AdtHttpError("absent", status=404)), \
+                patch.object(self.client, "prepare_csrf") as csrf, \
+                patch.object(self.client, "make_adt_request", side_effect=TimeoutError) as request:
+            args = (".", "ZAPP", "ZPKG", "DEVK900001")
+            self.assertEqual(repo.deploy(*args, True, confirm)["plan"]["method"], "POST")
+            csrf.assert_not_called()
+            confirm.assert_not_called()
+            self.assertEqual(repo.deploy(*args, False, confirm).error_code, "WRITE_INCOMPLETE")
+            confirm.assert_called_once()
+            csrf.assert_called_once_with(fiori_repository=True)
+            request.assert_called_once()
+            self.assertFalse(request.call_args.kwargs["retry_csrf"])
+            self.assertFalse(request.call_args.kwargs["allow_redirects"])
 
     def test_live_query_restrictions_and_no_next_link(self):
         collect = self.cli.fiori_preview_server.collection

@@ -76,6 +76,7 @@ class SapConfig:
     # None means unrestricted; an explicitly empty list denies every object.
     allowed_packages: Optional[List[str]] = None
     allowed_namespaces: Optional[List[str]] = None
+    allow_fiori_deploy: bool = False
 
     def base_url(self) -> str:
         from urllib.parse import urlparse
@@ -458,6 +459,7 @@ def _config_from_section(
             debug_source=dsrc,
             allow_execute=allow_execute,
             execute_source=esrc,
+            allow_fiori_deploy=environment == "dev" and section.get("allow_fiori_deploy") is True,
             allowed_packages=validate_policy_list(
                 section.get("allowed_packages"), "allowed_packages"),
             allowed_namespaces=validate_policy_list(
@@ -633,6 +635,7 @@ def save_profile(
     allow_transport: Optional[bool] = None,
     allow_debug: Optional[bool] = None,
     allow_execute: Optional[bool] = None,
+    allow_fiori_deploy: Optional[bool] = None,
     environment: Optional[str] = None,
     allowed_packages: Optional[List[str]] = None,
     allowed_namespaces: Optional[List[str]] = None,
@@ -662,7 +665,8 @@ def save_profile(
     for key, val in (("allow_write", allow_write),
                      ("allow_transport", allow_transport),
                      ("allow_debug", allow_debug),
-                     ("allow_execute", allow_execute)):
+                     ("allow_execute", allow_execute),
+                     ("allow_fiori_deploy", allow_fiori_deploy)):
         if val is None:
             if key in existing:
                 section[key] = existing[key]
@@ -707,6 +711,7 @@ def save_profile(
         debug_source=dsrc,
         allow_execute=e,
         execute_source=esrc,
+        allow_fiori_deploy=env == "dev" and section.get("allow_fiori_deploy") is True,
         allowed_packages=section.get("allowed_packages"),
         allowed_namespaces=section.get("allowed_namespaces"),
     )
@@ -792,6 +797,7 @@ def save_config_from_flags(
     global_transport: Optional[bool] = None,
     allow_debug: Optional[bool] = None,
     allow_execute: Optional[bool] = None,
+    allow_fiori_deploy: Optional[bool] = None,
     allowed_packages: Optional[List[str]] = None,
     allowed_namespaces: Optional[List[str]] = None,
 ) -> SapConfig:
@@ -847,6 +853,7 @@ def save_config_from_flags(
         allow_transport=t,
         allow_debug=allow_debug,
         allow_execute=allow_execute,
+        allow_fiori_deploy=allow_fiori_deploy,
         environment=environment,
         allowed_packages=allowed_packages,
         allowed_namespaces=allowed_namespaces,

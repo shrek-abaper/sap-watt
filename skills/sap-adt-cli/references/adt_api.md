@@ -39,6 +39,7 @@ Operational contract and measured verification scope: **development.md**.
 | Binding evidence | GET `/businessservices/bindings/{n}`; OData service groups at `/businessservices/odatav2/{binding}` or `/odatav4/{binding}` with servicename/serviceversion/srvdname |
 | Runtime preview | Same-origin GET returned `/sap/opu/odata[4]/.../$metadata`, optionally a metadata-declared entity set with bounded `$top`; **not ADT**, no publish/actions/redirects/next-link traversal |
 | Fiori discovery (outside ADT) | GET `/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/ServiceCollection` or catalog `$metadata`; V4 catalog `/sap/opu/odata4/iwfnd/config/default/iwfnd/catalog/0002/$metadata`; UI5 GET `/sap/public/bc/ui5_ui5/resources/sap-ui-version.json`. Component evidence uses ADT `/system/components`. |
+| Fiori BSP | ADT data preview SELECT TADIR WAPA; explicitly gated DEV deployment uses `/sap/opu/odata/UI5/ABAP_REPOSITORY_SRV/` CSRF GET, `Repositories` POST or `Repositories('NAME')` PUT once. Readback GET `DownloadFiles=RUNTIME` requires ZIP support. |
 
 These paths are relative to `/sap/bc/adt` except the explicit runtime path.
 Creation/include generation are sent once; unknown outcomes never authorize

@@ -16,6 +16,7 @@ from sap_adt.adt import development, rap, unit_regression
 from sap_adt.fiori import services as fiori
 from sap_adt.fiori import project as fiori_project
 from sap_adt.fiori import preview as fiori_preview_server, validation as fiori_validation
+from sap_adt.fiori import repository as fiori_repository
 from sap_adt.adt.source_parts import PARTS, source_path
 from sap_adt.config import (
     run_configure_wizard,
@@ -143,7 +144,8 @@ def _profile_name():
     try:
         command = _command_path()
         if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack",
-                                                     "fiori doctor", "fiori inspect", "fiori annotations")
+                                                     "fiori doctor", "fiori inspect", "fiori annotations",
+                                                     "fiori lint", "fiori build")
                 or (command in ("fiori check", "fiori preview") and not click.get_current_context().params.get("live"))
                 or (command == "fiori create" and click.get_current_context().params.get("metadata"))):
             return None
@@ -829,6 +831,8 @@ def update_cmd(check_only, major, yes):
                    "independent of writes). Can pause/run ABAP; PRD is refused.")
 @click.option("--allow-execute/--no-allow-execute", default=None,
               help="Enable ABAP execution for THIS profile only; may change business data. PRD is refused.")
+@click.option("--allow-fiori-deploy/--no-allow-fiori-deploy", default=None,
+              help="Permit BSP deployment for this DEV profile only; transport approval also required.")
 @click.option("--global-allow-write/--no-global-allow-write", default=None,
               help="Write the LEGACY global fallback switch (applies only when the profile declares neither)")
 @click.option("--global-allow-transport/--no-global-allow-transport", default=None,
@@ -839,7 +843,7 @@ def update_cmd(check_only, major, yes):
 @click.option("--profile", default=None, help="Profile name to create or update (default: active profile, or 'default' on first run)")
 def configure(url, username, password, client, language, no_verify_ssl,
               allow_write, allow_transport, global_allow_write,
-              global_allow_transport, environment, profile, allow_debug, allow_execute):
+              global_allow_transport, environment, profile, allow_debug, allow_execute, allow_fiori_deploy):
     """Save SAP connection credentials for one environment profile.
 
     The saved profile becomes the active profile. Add more environments
@@ -882,11 +886,11 @@ def configure(url, username, password, client, language, no_verify_ssl,
     """
     if output.get_format() == "json" and not (
             any([url, username, password, client]) or allow_debug is not None
-            or allow_execute is not None):
+            or allow_execute is not None or allow_fiori_deploy is not None):
         _gate(errors.CONFIRM_REQUIRED,
               "JSON configure requires explicit flags; use text mode for the interactive wizard.")
     if (any([url, username, password, client]) or allow_debug is not None
-            or allow_execute is not None):
+            or allow_execute is not None or allow_fiori_deploy is not None):
         if password:
             click.echo(
                 "Warning: passing --password on the command line may expose it in shell history "
@@ -899,7 +903,7 @@ def configure(url, username, password, client, language, no_verify_ssl,
         # by explicit connection/debug flags, not TTY state.
         try:
             verify_ssl = not no_verify_ssl
-            if allow_debug is not None or allow_execute is not None:
+            if allow_debug is not None or allow_execute is not None or allow_fiori_deploy is not None:
                 context = click.get_current_context()
                 profile = profile or context.find_root().params.get("profile")
                 if context.get_parameter_source("allow_write") == click.core.ParameterSource.DEFAULT:
@@ -919,6 +923,7 @@ def configure(url, username, password, client, language, no_verify_ssl,
                     environment=environment, profile_scope=True,
                     global_write=global_allow_write, global_transport=global_allow_transport,
                     allow_debug=allow_debug, allow_execute=allow_execute,
+                    allow_fiori_deploy=allow_fiori_deploy,
                 )
             if output.get_format() == "json":
                 with redirect_stdout(StringIO()):
@@ -960,7 +965,7 @@ def status():
             "verify_ssl": config.verify_ssl,
             "object_policy": object_policy,
             "capabilities": {k: getattr(config, k) for k in (
-                "allow_write", "allow_transport", "allow_debug", "allow_execute")},
+                "allow_write", "allow_transport", "allow_debug", "allow_execute", "allow_fiori_deploy")},
         }, "")
         return
     click.echo(f"Profile:         {config.profile_name or '(environment override)'}")
@@ -2846,6 +2851,67 @@ def fiori_annotations(project):
 def fiori_check(**options):
     """Check page entities, OData version and static annotation fields."""
     _fiori_output(fiori_validation.check, **options)
+
+
+@fiori_group.command("lint")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+def fiori_lint(project):
+    """Run UI5 Linter in an isolated copy; findings can target newer UI5 releases."""
+    _fiori_output(fiori_project.tooling, project=project, task="lint")
+
+
+@fiori_group.command("build")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+def fiori_build(project):
+    """Build a new dist with UI5 CLI and a fixed application configuration."""
+    _fiori_output(fiori_project.tooling, project=project, task="build")
+
+
+@fiori_group.command("list-apps")
+@click.option("--search", default="Z", help="BSP name prefix.")
+@click.option("--top", type=click.IntRange(1, 100), default=20)
+def fiori_list_apps(**options):
+    """Read BSP registrations from TADIR, not proof of a live UI5 app."""
+    _fiori_output(fiori_repository.list_apps, **options)
+
+
+@fiori_group.command("download")
+@click.option("--app", required=True)
+@click.option("--output-file", required=True, type=click.Path(dir_okay=False))
+def fiori_download(**options):
+    """Save a new runtime ZIP, not original project source."""
+    _fiori_output(fiori_repository.download, **options)
+
+
+def _bsp_options(func):
+    func = click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))(func)
+    return click.option("--app", required=True)(func)
+
+
+@fiori_group.command("diff")
+@_bsp_options
+def fiori_diff(**options):
+    """Compare local dist and remote BSP runtime files by hash."""
+    _fiori_output(fiori_repository.diff, **options)
+
+
+@fiori_group.command("verify")
+@_bsp_options
+def fiori_verify(**options):
+    """Require remote and local runtime file equality."""
+    _fiori_output(fiori_repository.diff, verify=True, **options)
+
+
+@fiori_group.command("deploy")
+@_bsp_options
+@click.option("--package", required=True)
+@click.option("--transport", required=True)
+@click.option("--dry-run", is_flag=True, help="Read and preview only; no SAP mutation.")
+def fiori_deploy(**options):
+    """Deploy once to an authorized DEV profile with fresh interactive confirmation."""
+    if not options["dry_run"] and not _stdin_is_tty():
+        _gate(errors.CONFIRM_REQUIRED, "BSP deployment requires interactive confirmation.")
+    _fiori_output(fiori_repository.deploy, confirm=_confirm_change, **options)
 
 
 @cli.command("odata-read", help_group=_DATA_HELP,

@@ -132,18 +132,21 @@ def _auth_headers(config: SapConfig) -> dict:
     return {"X-SAP-Client": config.client}
 
 
-def prepare_csrf() -> None:
+def prepare_csrf(*, fiori_repository: bool = False) -> None:
     """Fetch CSRF on discovery, never by GETting an execution endpoint."""
     global _csrf_token, _session_cookies
     config = active_config()
+    path = "/sap/opu/odata/UI5/ABAP_REPOSITORY_SRV/" if fiori_repository else "/sap/bc/adt/discovery"
     response = make_adt_request(
-        config.base_url() + "/sap/bc/adt/discovery",
-        extra_headers={"Accept": "application/atomsvc+xml", "x-csrf-token": "fetch"},
+        config.base_url() + path,
+        extra_headers={"Accept": "application/json" if fiori_repository else "application/atomsvc+xml",
+                       "x-csrf-token": "fetch"},
         retry_csrf=False, allow_redirects=False)
     try:
         token = response.headers.get("x-csrf-token")
         if response.status_code != 200 or not token:
-            raise AdtHttpError("No CSRF token received from ADT discovery")
+            raise AdtHttpError("No CSRF token received from SAP repository" if fiori_repository
+                               else "No CSRF token received from ADT discovery")
         _csrf_token = token
         _session_cookies = dict(response.cookies)
     finally:

@@ -3,6 +3,20 @@ const { generate, TemplateType, OdataVersion } = require("@sap-ux/fiori-elements
 
 async function main(input) {
   if (input.schema !== 1) throw new Error("Incompatible engine protocol");
+  if (["lint", "build"].includes(input.operation)) {
+    const lint = input.operation === "lint";
+    const bin = path.join(__dirname, "node_modules/@ui5", lint ? "linter/bin/ui5lint.js" : "cli/bin/ui5.cjs");
+    const args = lint ? ["--format", "json"] : ["build", "--dest", input.dest];
+    const result = require("node:child_process").spawnSync(process.execPath, [bin, ...args], {
+      cwd: input.project, encoding: "utf8", maxBuffer: 8388608
+    });
+    if (lint && [0, 1].includes(result.status)) {
+      process.stdout.write(result.stdout);
+    } else if (result.status !== 0) {
+      throw new Error("UI5 command failed");
+    }
+    return;
+  }
   if (input.operation === "create") {
     const editor = await generate(input.output, {
       app: { id: input.id, title: input.entity },

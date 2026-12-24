@@ -20,7 +20,7 @@ metadata:
   permissions:
     read_paths: ["references/", "~/.sap-adt-cli/", "explicitly selected local repository/evidence paths"]
     write_paths: ["~/.sap-adt-cli/", "explicitly selected new local evidence/skeleton paths"]
-    network_endpoints: ["SAP profile base_url /sap/bc/adt/", "Same SAP origin /sap/opu/odata/ and /sap/opu/odata4/ (read-only)", "Same SAP origin /sap/public/bc/ui5_ui5/resources/sap-ui-version.json"]
+    network_endpoints: ["SAP profile base_url /sap/bc/adt/", "Same SAP origin /sap/opu/odata/ and /sap/opu/odata4/ (read-only except approved DEV BSP repository deployment)", "Same SAP origin /sap/public/bc/ui5_ui5/resources/sap-ui-version.json"]
     requires_elevation: false
     accesses_env_vars: [SAP_PROFILE, SAP_ADT_DOTENV, SAP_ADT_FORMAT, SAP_URL, SAP_CLIENT,
       SAP_USERNAME, SAP_PASSWORD, SAP_LANGUAGE, SAP_VERIFY_SSL, SAP_ENVIRONMENT,

@@ -117,6 +117,8 @@ def operation(command, params=None):
         kind, risk = "execution", "medium"
         if risks - {"harmless"}:
             risk, approval = "high", "fresh_confirmation_or_bound_plan"
+    elif command == "fiori deploy":
+        kind, risk, approval = "fiori_deploy", "high", "fresh_confirmation"
     elif command in ("write-source", "write-definition", "create-object",
                      "delete-object", "activate", "apply-change-set"):
         kind, risk, approval = "source_write", "high", "fresh_confirmation"
@@ -130,6 +132,7 @@ def operation(command, params=None):
         if not read:
             approval = "session_scoped_consent"
     elif command in ("unit skeleton", "diagnose", "git export", "fiori export", "fiori create",
+                     "fiori download", "fiori build",
                      "delivery pack", "transport collect") or (
             command == "git trace" and params.get("output_file")) or (
             command in ("config-data read", "quality-check") and params.get("output_file")):

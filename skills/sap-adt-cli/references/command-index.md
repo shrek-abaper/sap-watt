@@ -91,6 +91,11 @@ before using them and do not retry them through an older compatible CLI.
 | `fiori create` | --service ROOT or --metadata FILE, --app-id ID --entity SET --output NEW --ui5-version VERSION: generate List Report/Object Page | scalar |
 | `fiori preview` | --project DIR --mock or --live --resources DIR: foreground loopback server; private readiness URL, stop with Ctrl+C | scalar |
 | `fiori annotations` | --project DIR: declared local annotation targets, terms and paths | scalar |
+| `fiori lint\|build` | --project DIR: isolated official UI5 tools; build requires absent dist | scalar |
+| `fiori list-apps` | --search PREFIX --top N: bounded TADIR WAPA list | scalar |
+| `fiori download` | --app BSP --output-file NEW.zip: runtime files only | scalar |
+| `fiori diff\|verify` | --app BSP --project DIR: compare dist hashes; verify exits 1 on drift | scalar |
+| `fiori deploy` | --app BSP --project DIR --package PKG --transport TR [--dry-run]: DEV only, independent profile permission plus transport authorization, interactive confirmation | scalar |
 | `fiori check` | --project DIR [--live]: check static bindings against local or selected SAP metadata; failed/partial exits 1 | scalar |
 | `fiori capabilities` | component releases, UI5 version and V2/V4 catalog metadata; unknown is not unsupported | scalar |
 | `fiori services [--search NAME] [--top N] [--binding NAME]` | one bounded Gateway page or an explicit RAP binding instead | scalar |

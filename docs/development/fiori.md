@@ -42,3 +42,25 @@ private. Only metadata and bounded collection GETs are served; no batch,
 actions, key navigation, arbitrary filters, redirects or writes. The preview
 overrides the in-memory manifest to use direct requests. No SAP credentials
 or response headers are forwarded. Stop the server before switching profiles.
+
+## BSP delivery
+
+Run `fiori lint --project DIR` and `fiori build --project DIR` against a
+trusted application. The fixed build excludes test/localService and does not
+execute project npm scripts or custom builders. Review modern UI5 linter
+findings against the OP release; do not silently upgrade a legacy manifest.
+Move an existing dist aside yourself. Review all runtime files before upload.
+
+`fiori list-apps --search Z` reads TADIR registrations; `fiori download --app
+ZAPP --output-file new.zip` needs the Gateway repository service with runtime
+ZIP support. These are deployed artifacts, not development sources. Use
+`fiori diff` or `fiori verify` with `--app ZAPP --project DIR`. A server without
+runtime download cannot establish equality; never infer an empty repository.
+
+Deployment is experimental. Only an operator may enable `--allow-fiori-deploy`
+on an explicitly selected DEV profile via `configure`. Also requires transport
+permission, an owned modifiable TR and object policy compliance. Use `fiori
+deploy --app ZAPP --project DIR --package ZPKG --transport TR --dry-run`
+before a separately authorized interactive invocation. No unattended approval,
+retry, service activation, TR release or automatic rollback. Unknown outcome:
+stop and inspect the BSP and TR manually.
