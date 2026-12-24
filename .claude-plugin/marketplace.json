@@ -10,8 +10,8 @@
       "name": "sap-watt-skills",
       "source": {
         "source": "archive",
-        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/sap-adt-v1.7.2/sap-watt-skills-1.4.5.zip",
-        "sha256": "9b1803023c2d250a4f354f1d705a63a171918e11e617dff4d28404b77f17dd49"
+        "url": "https://github.com/shrek-abaper/sap-watt/releases/download/sap-adt-v1.7.3/sap-watt-skills-1.4.6.zip",
+        "sha256": "272ab55bec805638af8ff348191e6fc08a81f889380064e6448ff09f453b6e1f"
       },
       "description": "Watt engineering CLI guidance, on-premise Fiori development, ABAP review, transport release assessment, and SAP integration knowledge."
     }
