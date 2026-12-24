@@ -28,3 +28,17 @@ specify a relative `--service` root to avoid the local placeholder. The export
 ZIP contains `metadata.xml`, `contract.json` and a hash manifest. Never
 overwrite an existing project. UI annotations and external references may
 need further authoring; a generated project is not evidence of a working app.
+
+## Read-only integration
+
+`fiori annotations --project DIR` inspects local terms. `fiori check --project DIR`
+checks the main model against its local EDMX; add `--live` for the selected
+profile. Static declarations only: indirect paths, missing sources and
+unresolved targets are evidence gaps, not a successful runtime check.
+
+For trusted apps only, replace `--mock` with `--live` to grant that page
+read access to its bound entity sets. Keep the single-session loopback URL
+private. Only metadata and bounded collection GETs are served; no batch,
+actions, key navigation, arbitrary filters, redirects or writes. The preview
+overrides the in-memory manifest to use direct requests. No SAP credentials
+or response headers are forwarded. Stop the server before switching profiles.

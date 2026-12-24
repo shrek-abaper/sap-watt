@@ -15,6 +15,7 @@ from sap_adt.adt import source_write
 from sap_adt.adt import development, rap, unit_regression
 from sap_adt.fiori import services as fiori
 from sap_adt.fiori import project as fiori_project
+from sap_adt.fiori import preview as fiori_preview_server, validation as fiori_validation
 from sap_adt.adt.source_parts import PARTS, source_path
 from sap_adt.config import (
     run_configure_wizard,
@@ -142,7 +143,8 @@ def _profile_name():
     try:
         command = _command_path()
         if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack",
-                                                     "fiori doctor", "fiori inspect", "fiori preview")
+                                                     "fiori doctor", "fiori inspect", "fiori annotations")
+                or (command in ("fiori check", "fiori preview") and not click.get_current_context().params.get("live"))
                 or (command == "fiori create" and click.get_current_context().params.get("metadata"))):
             return None
     except RuntimeError:
@@ -2758,7 +2760,7 @@ def _fiori_output(operation, **options):
         _gate(errors.BAD_REQUEST, "Use JSON or text for Fiori commands.")
     result = handlers.fiori_result(operation, **options)
     _output(result)
-    if (result.meta or {}).get("partial"):
+    if (result.meta or {}).get("partial") or (result.data or {}).get("status") == "failed":
         raise SystemExit(1)
 
 
@@ -2820,12 +2822,30 @@ def fiori_create(**options):
 
 @fiori_group.command("preview")
 @click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
-@click.option("--mock", is_flag=True, default=True, help="Use local synthetic data.")
+@click.option("--mock", is_flag=True, help="Use local synthetic data (default).")
+@click.option("--live", is_flag=True, help="Allow bounded SAP reads for declared page entities.")
 @click.option("--port", type=click.IntRange(1024, 65535), default=8080)
 @click.option("--resources", type=click.Path(exists=True, file_okay=False, resolve_path=True))
-def fiori_preview(mock, **options):
-    """Serve webapp and mock OData on loopback until interrupted."""
-    _fiori_output(fiori_project.preview, **options)
+def fiori_preview(mock, live, **options):
+    """Serve a trusted webapp on loopback until interrupted."""
+    if mock and live:
+        raise click.UsageError("Choose either --mock or --live")
+    _fiori_output(fiori_preview_server.live if live else fiori_project.preview, **options)
+
+
+@fiori_group.command("annotations")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+def fiori_annotations(project):
+    """Inspect local annotation terms and paths referenced by the default model."""
+    _fiori_output(fiori_validation.annotations, project=project)
+
+
+@fiori_group.command("check")
+@click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--live", is_flag=True, help="Compare against the selected profile instead of local EDMX.")
+def fiori_check(**options):
+    """Check page entities, OData version and static annotation fields."""
+    _fiori_output(fiori_validation.check, **options)
 
 
 @cli.command("odata-read", help_group=_DATA_HELP,

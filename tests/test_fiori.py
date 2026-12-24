@@ -29,6 +29,36 @@ class FioriTests(Base):
     def invoke(self, *args):
         return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
 
+    def test_live_query_restrictions_and_no_next_link(self):
+        collect = self.cli.fiori_preview_server.collection
+        with patch.object(self.rap, "_read", return_value=b'{"value":[],"@odata.nextLink":"external"}') as read:
+            for query in ("$top=101", "$skip=-2", "$select=Hidden", "$top=2&$top=3",
+                          "$expand=Items", "sap-client=999", "$filter=a"):
+                with self.assertRaises(ValueError):
+                    collect("root/", "Orders", query, {"ID"})
+            read.assert_not_called()
+            self.assertEqual(json.loads(collect("root/", "Orders", "$select=ID", {"ID"})), {"value": []})
+            self.assertEqual(read.call_args.kwargs["params"], {"$select": "ID", "$top": "20"})
+
+    def test_local_annotation_field_drift_fails_without_sap(self):
+        with TemporaryDirectory() as tmp, patch.object(self.client, "make_adt_request") as http:
+            root = Path(tmp) / "webapp"
+            root.mkdir()
+            sources = {"mainService": {"uri": "/sap/opu/odata/sap/TEST/",
+                                       "settings": {"localUri": "data.xml", "annotations": ["local"]}},
+                       "local": {"uri": "annotations.xml"}}
+            (root / "manifest.json").write_text(json.dumps({
+                "sap.app": {"id": "demo.test", "dataSources": sources}, "sap.ui5": {},
+                "sap.ui.generic.app": {"pages": {"List": {"entitySet": "Items"}}}}))
+            (root / "data.xml").write_text(V2)
+            (root / "annotations.xml").write_text(
+                '<Annotations Target="A.Item"><Annotation Term="UI.LineItem">'
+                '<PropertyValue Path="Removed"/></Annotation></Annotations>')
+            result = self.invoke("check", "--project", tmp)
+            self.assertEqual(result.exit_code, 1)
+            self.assertIn("A.Item/Removed", json.loads(result.output)["data"]["findings"][0])
+            http.assert_not_called()
+
     def test_offline_generation_checks_entity_and_existing_directory_before_engine(self):
         with TemporaryDirectory() as tmp, patch.object(self.client, "make_adt_request") as http, \
                 patch.object(self.cli.fiori_project, "engine") as engine:
