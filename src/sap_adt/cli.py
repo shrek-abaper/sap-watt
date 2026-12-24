@@ -13,6 +13,7 @@ from sap_adt.adt import client as adt_client
 from sap_adt.adt import handlers
 from sap_adt.adt import source_write
 from sap_adt.adt import development, rap, unit_regression
+from sap_adt.fiori import services as fiori
 from sap_adt.adt.source_parts import PARTS, source_path
 from sap_adt.config import (
     run_configure_wizard,
@@ -2742,6 +2743,56 @@ def get_rap_cmd(object_type, object_name):
     _output(result)
     if (result.meta or {}).get("partial"):
         raise SystemExit(1)
+
+
+@cli.group("fiori", help_group=_DATA_HELP, short_help="Inspect Gateway services and export Fiori contracts.")
+def fiori_group():
+    """Read on-premise Fiori evidence with the current SAP profile."""
+
+
+def _fiori_output(operation, **options):
+    if output.get_format() == "xml":
+        _gate(errors.BAD_REQUEST, "Use JSON or text for Fiori commands.")
+    result = handlers.fiori_result(operation, **options)
+    _output(result)
+    if (result.meta or {}).get("partial"):
+        raise SystemExit(1)
+
+
+@fiori_group.command("doctor")
+def fiori_doctor():
+    """Locate optional Node.js and npm executables without logging in."""
+    _fiori_output(fiori.doctor)
+
+
+@fiori_group.command("capabilities")
+def fiori_capabilities():
+    """Check components, UI5 version and catalog metadata, not deployment rights."""
+    _fiori_output(fiori.capabilities)
+
+
+@fiori_group.command("services")
+@click.option("--search", help="Technical name fragment in the V2 Gateway catalog.")
+@click.option("--top", type=click.IntRange(1, 100), default=20, show_default=True)
+@click.option("--binding", help="Inspect one V2/V4 RAP binding instead of the catalog.")
+def fiori_services(**options):
+    """List one bounded catalog page or inspect a named RAP binding."""
+    _fiori_output(fiori.services, **options)
+
+
+@fiori_group.command("describe")
+@click.option("--service", required=True, help="Same-origin V2/V4 root or SAP namespace V2 name.")
+def fiori_describe(service):
+    """Describe declared EDMX types, navigation, operations and annotation terms."""
+    _fiori_output(fiori.metadata, service=service)
+
+
+@fiori_group.command("export")
+@click.option("--service", required=True, help="Same-origin V2/V4 root or SAP namespace V2 name.")
+@click.option("--output-file", required=True, type=click.Path(dir_okay=False))
+def fiori_export(service, output_file):
+    """Create a new private ZIP with metadata.xml, contract.json and manifest.json."""
+    _fiori_output(fiori.metadata, service=service, output_file=output_file)
 
 
 @cli.command("odata-read", help_group=_DATA_HELP,

@@ -1,0 +1,97 @@
+"""Offline OP Fiori contract and connection-boundary checks."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from click.testing import CliRunner
+
+from test_sap_adt_development import Base, Response
+
+
+V4 = """<Edmx xmlns="http://docs.oasis-open.org/odata/ns/edmx" Version="4.0">
+<Reference Uri="https://outside.invalid/vocabulary"/>
+<DataServices><Schema xmlns="http://docs.oasis-open.org/odata/ns/edm" Namespace="Sales" Alias="S">
+<EntityType Name="Order"><Key><PropertyRef Name="ID"/></Key>
+<Property Name="ID" Type="Edm.String"/><NavigationProperty Name="Items" Type="Collection(S.Item)"/>
+</EntityType><EntityContainer Name="Service"><EntitySet Name="Orders" EntityType="S.Order"/>
+</EntityContainer><Annotations Target="S.Order"><Annotation Term="UI.LineItem"/></Annotations>
+</Schema></DataServices></Edmx>"""
+V2 = """<Edmx xmlns="http://schemas.microsoft.com/ado/2007/06/edmx" Version="1.0">
+<DataServices><Schema xmlns="http://schemas.microsoft.com/ado/2008/09/edm" Namespace="A">
+<EntityType Name="Item"><Property Name="ID" Type="Edm.Int32"/></EntityType>
+<EntityContainer Name="Service"><EntitySet Name="Items" EntityType="A.Item"/>
+<FunctionImport Name="Approve"/></EntityContainer></Schema></DataServices></Edmx>"""
+
+
+class FioriTests(Base):
+    def invoke(self, *args):
+        return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
+
+    def test_v4_alias_export_never_follows_reference_or_replaces_archive(self):
+        with TemporaryDirectory() as tmp, patch.object(
+                self.client, "make_adt_request", return_value=Response(V4)) as request:
+            path = Path(tmp) / "a.zip"
+            args = ("export", "--service", "/sap/opu/odata4/sap/orders/", "--output-file", str(path))
+            result = self.invoke(*args)
+            self.assertEqual(result.exit_code, 0, result.output)
+            request.assert_called_once()
+            self.assertFalse(request.call_args.kwargs["allow_redirects"])
+            with ZipFile(path) as archive:
+                self.assertEqual(archive.read("metadata.xml"), V4.encode())
+                contract = json.loads(archive.read("contract.json"))
+                self.assertEqual(contract["entities"][0]["keys"], ["ID"])
+                self.assertEqual(contract["annotations"][0]["Term"], "UI.LineItem")
+                self.assertEqual(contract["external_references"], 1)
+            original = path.read_bytes()
+            self.assertNotEqual(self.invoke(*args).exit_code, 0)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_v2_name_and_unresolved_type(self):
+        with patch.object(self.client, "make_adt_request", return_value=Response(V2)) as request:
+            result = self.invoke("describe", "--service", "ZORDER_SRV")
+            self.assertEqual(result.exit_code, 0, result.output)
+            self.assertTrue(request.call_args.args[0].endswith("/sap/opu/odata/sap/ZORDER_SRV/$metadata"))
+            data = json.loads(result.output)["data"]
+            self.assertEqual(data["service"]["protocol"], "V2")
+            self.assertEqual(data["operations"][0]["Name"], "Approve")
+        with TemporaryDirectory() as tmp, patch.object(
+                self.client, "make_adt_request", return_value=Response(V2.replace("A.Item", "B.Item"))):
+            path = Path(tmp) / "b.zip"
+            result = self.invoke("export", "--service", "ZORDER_SRV", "--output-file", str(path))
+            self.assertEqual(result.exit_code, 1)
+            self.assertTrue(json.loads(result.output)["meta"]["partial"])
+            self.assertFalse(path.exists())
+
+    def test_reject_foreign_root_and_unsafe_filter_before_sap(self):
+        with patch.object(self.client, "make_adt_request") as request:
+            self.assertNotEqual(self.invoke("describe", "--service", "https://outside.invalid/").exit_code, 0)
+            self.assertNotEqual(self.invoke("services", "--search", "A' or true").exit_code, 0)
+            request.assert_not_called()
+
+    def test_catalog_is_bounded_and_never_follows_foreign_service_or_next_page(self):
+        row = {"TechnicalServiceName": "ZORDER", "ServiceUrl": "https://outside.invalid/"}
+        raw = json.dumps({"d": {"results": [row, row], "__next": "https://outside.invalid/next"}})
+        with patch.object(self.client, "make_adt_request", return_value=Response(raw)) as request:
+            result = self.invoke("services", "--search", "order", "--top", "1")
+            data = json.loads(result.output)["data"]
+            self.assertEqual(len(data["services"]), 1)
+            self.assertIsNone(data["services"][0]["path"])
+            self.assertTrue(data["truncated"])
+            request.assert_called_once()
+            self.assertEqual(request.call_args.kwargs["params"]["$top"], 1)
+
+    def test_catalog_denial_does_not_erase_ui5_or_imply_missing_v4(self):
+        responses = [Response("<feed xmlns='http://www.w3.org/2005/Atom'/>"), Response(V2),
+                     self.client.AdtHttpError("Service group not published", status=403),
+                     Response('{"version":"1.96.1"}')]
+        with patch.object(self.client, "make_adt_request", side_effect=responses) as request:
+            result = self.invoke("capabilities")
+            self.assertEqual(result.exit_code, 1, result.output)
+            data = json.loads(result.output)["data"]
+            self.assertEqual(data["catalogs"]["V4"]["metadata"], "unknown")
+            self.assertEqual(data["catalogs"]["V4"]["reason"], "service_group_not_published")
+            self.assertEqual(data["catalogs"]["V2"]["metadata"], "readable")
+            self.assertEqual(data["ui5_version"], "1.96.1")
+            self.assertTrue(all(not call.kwargs["allow_redirects"] for call in request.call_args_list))

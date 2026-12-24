@@ -160,12 +160,14 @@ COMMAND_CAPABILITIES: "OrderedDict[str, list[str]]" = OrderedDict([
 LOCAL_COMMANDS = [
     "status", "configure", "profile list", "profile use", "profile remove",
     "credentials set", "credentials forget", "credentials status",
-    "credentials doctor", "discovery", "debug serve", "debug status",
+    "credentials doctor", "discovery", "debug serve", "debug status", "fiori doctor",
 ]
 
 EXTERNAL_COMMANDS = [
     {"command": "odata-read",
      "scope": "OData runtime; availability and authorization are not inferred from ADT discovery"},
+    {"command": "fiori capabilities/services/describe/export",
+     "scope": "Gateway catalogs, service metadata and UI5 runtime require independent evidence"},
 ]
 
 

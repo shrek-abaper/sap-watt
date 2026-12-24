@@ -19,6 +19,15 @@ RESOURCES = {
     "dtdc": ("ddic/dtdc/sources", "DTDC/DF", None),
 }
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+EDM_V4 = "http://docs.oasis-open.org/odata/ns/edm"
+EDM_LEGACY = {
+    "http://schemas.microsoft.com/ado/2006/04/edm",
+    "http://schemas.microsoft.com/ado/2007/05/edm",
+    "http://schemas.microsoft.com/ado/2008/01/edm",
+    "http://schemas.microsoft.com/ado/2008/09/edm",
+    "http://schemas.microsoft.com/ado/2009/08/edm",
+    "http://schemas.microsoft.com/ado/2009/11/edm",
+}
 
 
 def _attributes(node):
@@ -171,15 +180,7 @@ def read_odata(service_url, *, entity_set=None, top=20, max_bytes=2 * 1024 * 102
         root = parse_xml(payload)
         if root.tag != "{http://docs.oasis-open.org/odata/ns/edmx}Edmx" and root.tag != "{http://schemas.microsoft.com/ado/2007/06/edmx}Edmx":
             raise ParseError("OData metadata is not an EDMX document")
-        edm_namespaces = {
-            "http://docs.oasis-open.org/odata/ns/edm",
-            "http://schemas.microsoft.com/ado/2006/04/edm",
-            "http://schemas.microsoft.com/ado/2007/05/edm",
-            "http://schemas.microsoft.com/ado/2008/01/edm",
-            "http://schemas.microsoft.com/ado/2008/09/edm",
-            "http://schemas.microsoft.com/ado/2009/08/edm",
-            "http://schemas.microsoft.com/ado/2009/11/edm",
-        }
+        edm_namespaces = EDM_LEGACY | {EDM_V4}
         sets = sorted({e.get("Name") for e in root.iter()
                        if any(e.tag == f"{{{ns}}}EntitySet" for ns in edm_namespaces)
                        and e.get("Name")})

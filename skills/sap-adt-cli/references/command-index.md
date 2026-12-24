@@ -86,6 +86,11 @@ before using them and do not retry them through an older compatible CLI.
 | `apply-change-set --file F [--dry-run] [--yes --expect-plan-sha256 H]` | bounded dependency DAG, package/namespace policy, sanitized JSONL audit, verified writes, combined activation/readback, final Unit/ATC gates; separate create/source phases, no rollback | scalar |
 | `get-rap <cds\|bdef\|srvd\|srvb\|ddlx\|drul\|dtdc> <N>` | explicit CDS/RAP and related sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
 | `odata-read <SERVICE_ROOT> [--entity-set E] [--top N] [--max-bytes N]` | same-origin runtime metadata or bounded entity GET; no actions, redirects, arbitrary query or next-page traversal | scalar\|rows |
+| `fiori doctor` | locate Node/npm locally (Fiori group: 1.7.2+, JSON/text only) | scalar |
+| `fiori capabilities` | component releases, UI5 version and V2/V4 catalog metadata; unknown is not unsupported | scalar |
+| `fiori services [--search NAME] [--top N] [--binding NAME]` | one bounded Gateway page or an explicit RAP binding instead | scalar |
+| `fiori describe` | --service ROOT or SAP namespace V2 name: declared EDMX contract | scalar |
+| `fiori export` | --service ROOT --output-file NEW.zip: private metadata and contract package; no rows | scalar |
 | `debug serve` | bounded foreground HTTP owner; --ttl/--idle seconds, per-action gate; ready/final JSONL | debug |
 | `debug status` | private local owner state; all clients require --session HANDLE | debug |
 | `debug breakpoint` | one owned external source breakpoint; --uri SOURCE --line N; fresh gate | debug |

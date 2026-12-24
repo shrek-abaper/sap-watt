@@ -55,6 +55,18 @@ def _enc(name: str) -> str:
     return quote(name, safe="")
 
 
+def fiori_result(operation, **options) -> AdtResult:
+    """Keep Fiori operations on the shared result and error contract."""
+    try:
+        result = operation(**options)
+        if isinstance(result, AdtResult):
+            return result
+        return AdtResult(kind="scalar", data=result,
+                         meta={"partial": bool(result.get("evidence_gaps"))})
+    except Exception as exc:
+        return _err(exc)
+
+
 def _err(exc: Exception) -> AdtResult:
     # Single classification point lives in lib.errors; AdtHttpError
     # messages are pre-sanitized (no Authorization headers).

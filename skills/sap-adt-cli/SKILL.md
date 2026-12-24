@@ -20,7 +20,7 @@ metadata:
   permissions:
     read_paths: ["references/", "~/.sap-adt-cli/", "explicitly selected local repository/evidence paths"]
     write_paths: ["~/.sap-adt-cli/", "explicitly selected new local evidence/skeleton paths"]
-    network_endpoints: ["SAP profile base_url /sap/bc/adt/", "Same SAP origin /sap/opu/odata/ and /sap/opu/odata4/ (read-only)"]
+    network_endpoints: ["SAP profile base_url /sap/bc/adt/", "Same SAP origin /sap/opu/odata/ and /sap/opu/odata4/ (read-only)", "Same SAP origin /sap/public/bc/ui5_ui5/resources/sap-ui-version.json"]
     requires_elevation: false
     accesses_env_vars: [SAP_PROFILE, SAP_ADT_DOTENV, SAP_ADT_FORMAT, SAP_URL, SAP_CLIENT,
       SAP_USERNAME, SAP_PASSWORD, SAP_LANGUAGE, SAP_VERIFY_SSL, SAP_ENVIRONMENT,
@@ -59,6 +59,7 @@ for exact syntax, minimum versions and command-specific constraints; use
 | Credentials, environment or keystore | `references/credentials.md` | Process environment precedes explicit `SAP_ADT_DOTENV`, then profile. Never scan for dotenv. |
 | Select or configure a system | `references/profiles.md` | Verify client, environment and profile before access. |
 | Source parts, checks, creation, RAP/OData | `references/development.md` | 1.6.4+; bounded search and position definitions require 1.7.0+. |
+| Fiori service discovery and EDMX export | `references/development.md` | 1.7.2+; check `fiori --help` first. |
 | Unit failure or runtime exception | `references/test-failure-diagnosis.md` | 1.6.1+; inspect alerts, source locations and attributable dumps only. |
 | Feeds, Gateway errors, history or transport diffs | `references/diagnostics-history.md` | 1.6.0+; use advertised URIs and matching parts. Missing baselines are gaps. |
 | Explicit debugger request only | `references/debugging.md` | Experimental, 1.6.1+; never escalate from diagnosis. |

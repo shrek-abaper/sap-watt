@@ -174,6 +174,16 @@ as `create.status=rejected`, `outcome=not_created`.
 
 ## Read-only RAP and OData
 
+For Fiori (1.7.2+), run `fiori capabilities` and `fiori services --search ZORDER`
+or `fiori services --binding ZORDER_O4` with the selected profile. A catalog 403
+does not prove a service is absent. Use the returned same-origin service root
+with `fiori describe --service ROOT` or `fiori export --service ROOT --output-file NEW.zip`.
+Only bare V2 names under `/sap/opu/odata/sap/` have shorthand. The ZIP contains
+raw EDMX, declared contract and manifest; no business rows. Do not share it.
+External references are counted, not fetched. Never infer effective permissions,
+complete value helps or deployment support from metadata. Partial evidence exits
+1; unresolved entity types block export. `fiori doctor` only locates local tools.
+
 ```bash
 sap-adt --profile dev get-rap cds ZI_ORDER
 sap-adt --profile dev get-rap bdef ZI_ORDER
