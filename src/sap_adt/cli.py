@@ -841,13 +841,16 @@ def update_cmd(check_only, major, yes):
               help="Write the LEGACY global fallback switch (applies only when the profile declares neither)")
 @click.option("--global-allow-transport/--no-global-allow-transport", default=None,
               help="Write the LEGACY global transport fallback switch")
+@click.option("--global-allow-fiori-deploy/--no-global-allow-fiori-deploy", default=None,
+              help="Save a BSP deployment fallback for explicitly marked DEV profiles without their own setting.")
 @click.option("--environment", default=None,
               type=click.Choice(["dev", "qas", "prd"]),
               help="Logical environment (default: inferred from profile name; prd hard-refuses writes and debugging)")
 @click.option("--profile", default=None, help="Profile name to create or update (default: active profile, or 'default' on first run)")
 def configure(url, username, password, client, language, no_verify_ssl,
               allow_write, allow_transport, global_allow_write,
-              global_allow_transport, environment, profile, allow_debug, allow_execute, allow_fiori_deploy):
+              global_allow_transport, environment, profile, allow_debug, allow_execute, allow_fiori_deploy,
+              global_allow_fiori_deploy):
     """Save SAP connection credentials for one environment profile.
 
     The saved profile becomes the active profile. Add more environments
@@ -887,14 +890,22 @@ def configure(url, username, password, client, language, no_verify_ssl,
     --allow-execute/--no-allow-execute preserve unspecified settings.
     Complete env/dotenv connections need SAP_ALLOW_EXECUTE and explicit
     SAP_ENVIRONMENT. Snippet execution additionally needs allow_write.
+
+    BSP deployment defaults to disabled. A profile's allow_fiori_deploy
+    (including false) takes precedence over the global fallback, which
+    applies only to profiles explicitly marked DEV. With a complete
+    env/dotenv connection, use SAP_ALLOW_FIORI_DEPLOY=1,
+    SAP_ALLOW_TRANSPORT=1 and explicit SAP_ENVIRONMENT=dev instead.
+    Process variables override dotenv values; this connection mode
+    does not inherit profile or global permissions.
     """
-    if output.get_format() == "json" and not (
-            any([url, username, password, client]) or allow_debug is not None
-            or allow_execute is not None or allow_fiori_deploy is not None):
+    capability_update = any(flag is not None for flag in (
+        allow_debug, allow_execute, allow_fiori_deploy, global_allow_fiori_deploy))
+    explicit_config = any((url, username, password, client)) or capability_update
+    if output.get_format() == "json" and not explicit_config:
         _gate(errors.CONFIRM_REQUIRED,
               "JSON configure requires explicit flags; use text mode for the interactive wizard.")
-    if (any([url, username, password, client]) or allow_debug is not None
-            or allow_execute is not None or allow_fiori_deploy is not None):
+    if explicit_config:
         if password:
             click.echo(
                 "Warning: passing --password on the command line may expose it in shell history "
@@ -907,7 +918,7 @@ def configure(url, username, password, client, language, no_verify_ssl,
         # by explicit connection/debug flags, not TTY state.
         try:
             verify_ssl = not no_verify_ssl
-            if allow_debug is not None or allow_execute is not None or allow_fiori_deploy is not None:
+            if capability_update:
                 context = click.get_current_context()
                 profile = profile or context.find_root().params.get("profile")
                 if context.get_parameter_source("allow_write") == click.core.ParameterSource.DEFAULT:
@@ -928,6 +939,7 @@ def configure(url, username, password, client, language, no_verify_ssl,
                     global_write=global_allow_write, global_transport=global_allow_transport,
                     allow_debug=allow_debug, allow_execute=allow_execute,
                     allow_fiori_deploy=allow_fiori_deploy,
+                    global_fiori_deploy=global_allow_fiori_deploy,
                 )
             if output.get_format() == "json":
                 with redirect_stdout(StringIO()):
@@ -1008,6 +1020,8 @@ def status():
         + ("HARD-REFUSED (environment=prd)" if config.execute_source == "hard-refused"
            else f"{'ENABLED' if config.allow_execute else 'DISABLED'} (source: {config.execute_source})")
     )
+    click.echo(f"Fiori deploy:    {'ENABLED' if config.allow_fiori_deploy else 'DISABLED'} "
+               f"(source: {config.fiori_deploy_source})")
     click.echo(f"Allowed packages:   {_policy_text(object_policy['allowed_packages'])}")
     click.echo(f"Allowed namespaces: {_policy_text(object_policy['allowed_namespaces'])}")
     click.echo(f"Config source:   {source}")
@@ -2929,7 +2943,15 @@ def fiori_verify(**options):
 @click.option("--transport", required=True)
 @click.option("--dry-run", is_flag=True, help="Read and preview only; no SAP mutation.")
 def fiori_deploy(**options):
-    """Deploy once to an authorized DEV profile with fresh interactive confirmation."""
+    """Deploy once to an authorized DEV system with fresh interactive confirmation.
+
+    Requires independent Fiori deployment and transport permissions.
+    For profile connections, set allow_fiori_deploy and allow_transport;
+    an explicit profile value overrides the global fallback.
+    Complete env/dotenv connections require SAP_ALLOW_FIORI_DEPLOY=1,
+    SAP_ALLOW_TRANSPORT=1 and explicit SAP_ENVIRONMENT=dev.
+    QAS and PRD are refused. See configure --help for precedence.
+    """
     if not options["dry_run"] and not _stdin_is_tty():
         _gate(errors.CONFIRM_REQUIRED, "BSP deployment requires interactive confirmation.")
     _fiori_output(fiori_repository.deploy, confirm=_confirm_change, **options)

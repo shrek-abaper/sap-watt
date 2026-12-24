@@ -116,10 +116,13 @@ def diff(project, app, verify=False):
 
 def deploy(project, app, package, transport, dry_run, confirm):
     config = client.active_config()
-    if (config.environment != "dev" or config.from_environment or not config.profile_name
+    identified_target = (config.environment_source == "explicit" if config.from_environment
+                         else bool(config.profile_name))
+    if (config.environment != "dev" or not identified_target
             or not config.allow_fiori_deploy or not config.allow_transport):
         return handlers.AdtResult(is_error=True, error_code=errors.WRITE_DISABLED,
-                                  text="Requires DEV profile allow_fiori_deploy and allow_transport")
+                                  text="Requires DEV with Fiori deploy and transport permissions; "
+                                       "env/dotenv connections must explicitly set SAP_ENVIRONMENT=dev")
     name = bsp_name(app)
     if not name.startswith(("Z", "Y")) or not re.fullmatch(r"[ZY][A-Z0-9_]{0,29}", package):
         raise ValueError("Use a customer BSP and transportable customer package")

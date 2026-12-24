@@ -79,6 +79,14 @@ setup/controls on one non-production profile and defaults to disabled.
 It never inherits source/transport permissions or a global flag; those
 permissions can remain false. Verify the active profile with `status`.
 Enabling a flag never bypasses per-operation `[y/N]` confirmation.
+
+Fiori BSP deployment additionally requires independent authorization and DEV.
+CLI 1.7.2 supports the profile flag `--allow-fiori-deploy`. CLI 1.7.3+ supports
+`--global-allow-fiori-deploy` as a global fallback for explicitly
+marked DEV profiles and `SAP_ALLOW_FIORI_DEPLOY=1` on a complete env/dotenv connection
+with explicit `SAP_ENVIRONMENT=dev`. A profile-level `false` overrides the
+global fallback. Transport authorization and fresh interactive consent apply
+to all modes.
 Debug execution may change business data even though the CLI does not edit
 source or variables. Existing session reads and cleanup do not need source
 write permission or re-enabling debug permission.

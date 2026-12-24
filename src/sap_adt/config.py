@@ -77,6 +77,7 @@ class SapConfig:
     allowed_packages: Optional[List[str]] = None
     allowed_namespaces: Optional[List[str]] = None
     allow_fiori_deploy: bool = False
+    fiori_deploy_source: str = "default"
 
     def base_url(self) -> str:
         from urllib.parse import urlparse
@@ -171,6 +172,18 @@ def effective_execute_capability(section: dict, environment: str) -> Tuple[bool,
         return False, "hard-refused"
     return section.get("allow_execute") is True, (
         "profile" if "allow_execute" in section else "default")
+
+
+def effective_fiori_deploy_capability(section: dict, raw: dict, environment: str) -> Tuple[bool, str]:
+    if environment != "dev":
+        return False, "hard-refused"
+    if "allow_fiori_deploy" in section:
+        return section["allow_fiori_deploy"] is True, "profile"
+    if "allow_fiori_deploy" in raw:
+        if not section.get("environment"):
+            return False, "hard-refused"
+        return raw["allow_fiori_deploy"] is True, "global"
+    return False, "default"
 
 
 def validate_profile_name(name: str) -> str:
@@ -441,6 +454,7 @@ def _config_from_section(
         )
         allow_debug, dsrc = effective_debug_capability(section, environment)
         allow_execute, esrc = effective_execute_capability(section, environment)
+        allow_fiori_deploy, fsrc = effective_fiori_deploy_capability(section, raw, environment)
         return SapConfig(
             url=section["url"],
             username=section["username"],
@@ -459,7 +473,8 @@ def _config_from_section(
             debug_source=dsrc,
             allow_execute=allow_execute,
             execute_source=esrc,
-            allow_fiori_deploy=environment == "dev" and section.get("allow_fiori_deploy") is True,
+            allow_fiori_deploy=allow_fiori_deploy,
+            fiori_deploy_source=fsrc,
             allowed_packages=validate_policy_list(
                 section.get("allowed_packages"), "allowed_packages"),
             allowed_namespaces=validate_policy_list(
@@ -495,6 +510,7 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
             "SAP_ALLOW_TRANSPORT",
             "SAP_ALLOW_DEBUG",
             "SAP_ALLOW_EXECUTE",
+            "SAP_ALLOW_FIORI_DEPLOY",
             "SAP_ALLOWED_PACKAGES",
             "SAP_ALLOWED_NAMESPACES",
             "SAP_ENVIRONMENT",
@@ -510,6 +526,7 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
         allow_write, allow_transport = raw_write, raw_transport
         allow_debug = _env_bool("SAP_ALLOW_DEBUG", dotenv)
         allow_execute = _env_bool("SAP_ALLOW_EXECUTE", dotenv)
+        fiori_dev = environment == "dev" and env_source == "explicit"
         allowed_packages = _env_policy_list(
             "SAP_ALLOWED_PACKAGES", dotenv, "SAP_ALLOWED_PACKAGES")
         allowed_namespaces = _env_policy_list(
@@ -544,6 +561,8 @@ def load_env_connection(profile: Optional[str] = None) -> Tuple[Optional[SapConf
             debug_source=dsrc,
             allow_execute=allow_execute,
             execute_source="hard-refused" if environment == "prd" else "env",
+            allow_fiori_deploy=fiori_dev and _env_bool("SAP_ALLOW_FIORI_DEPLOY", dotenv),
+            fiori_deploy_source="env" if fiori_dev else "hard-refused",
             allowed_packages=allowed_packages,
             allowed_namespaces=allowed_namespaces,
         ), _env_source(source_keys, dotenv)
@@ -694,6 +713,7 @@ def save_profile(
     w, t, wsrc, tsrc = effective_capabilities(section, raw, env)
     d, dsrc = effective_debug_capability(section, env)
     e, esrc = effective_execute_capability(section, env)
+    f, fsrc = effective_fiori_deploy_capability(section, raw, env)
     return SapConfig(
         url=section["url"],
         username=username,
@@ -711,7 +731,8 @@ def save_profile(
         debug_source=dsrc,
         allow_execute=e,
         execute_source=esrc,
-        allow_fiori_deploy=env == "dev" and section.get("allow_fiori_deploy") is True,
+        allow_fiori_deploy=f,
+        fiori_deploy_source=fsrc,
         allowed_packages=section.get("allowed_packages"),
         allowed_namespaces=section.get("allowed_namespaces"),
     )
@@ -744,11 +765,14 @@ def update_profile_policy(
             ("allowed_packages", "allowed_namespaces")}
 
 
-def set_global_capabilities(allow_write: bool, allow_transport: bool) -> None:
+def set_global_capabilities(allow_write: bool, allow_transport: bool,
+                            allow_fiori_deploy: Optional[bool] = None) -> None:
     """Write the LEGACY global fallback switches (top-level config keys)."""
     raw = _read_raw() or {}
     raw["allow_write"] = bool(allow_write)
     raw["allow_transport"] = bool(allow_transport)
+    if allow_fiori_deploy is not None:
+        raw["allow_fiori_deploy"] = allow_fiori_deploy
     _write_raw(raw)
 
 
@@ -800,6 +824,7 @@ def save_config_from_flags(
     allow_fiori_deploy: Optional[bool] = None,
     allowed_packages: Optional[List[str]] = None,
     allowed_namespaces: Optional[List[str]] = None,
+    global_fiori_deploy: Optional[bool] = None,
 ) -> SapConfig:
     raw = _read_raw() or {}
     name = profile or os.getenv("SAP_PROFILE") or raw.get("active_profile") or DEFAULT_PROFILE_NAME
@@ -861,14 +886,19 @@ def save_config_from_flags(
     if not profile_scope:
         # Non-scoped call (legacy wizard/flag path): write top-level keys.
         set_global_capabilities(allow_write, allow_transport)
-    elif global_write is not None or global_transport is not None:
+    elif any(flag is not None for flag in (global_write, global_transport, global_fiori_deploy)):
         cur_raw = _read_raw() or {}
         set_global_capabilities(
             global_write if global_write is not None
             else bool(cur_raw.get("allow_write", False)),
             global_transport if global_transport is not None
             else bool(cur_raw.get("allow_transport", False)),
+            global_fiori_deploy,
         )
+        if global_fiori_deploy is not None:
+            cur_raw["allow_fiori_deploy"] = global_fiori_deploy
+            config.allow_fiori_deploy, config.fiori_deploy_source = effective_fiori_deploy_capability(
+                cur_raw["profiles"][name], cur_raw, config.environment)
     print(f"Profile '{name}' saved to {CONFIG_FILE} (active profile: {name})")
     print("Password stored in the keystore; run `credentials doctor` to see which backend is in use.")
     return config

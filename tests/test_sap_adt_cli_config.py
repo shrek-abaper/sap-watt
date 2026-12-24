@@ -123,6 +123,7 @@ class SapAdtCliConfigTests(unittest.TestCase):
                 "SAP_ALLOW_TRANSPORT": "",
                 "SAP_ALLOW_DEBUG": "",
                 "SAP_ALLOW_EXECUTE": "",
+                "SAP_ALLOW_FIORI_DEPLOY": "",
                 "SAP_ALLOWED_PACKAGES": "",
                 "SAP_ALLOWED_NAMESPACES": "",
                 "SAP_ENVIRONMENT": "",
@@ -259,6 +260,34 @@ class SapAdtCliConfigTests(unittest.TestCase):
         self.assertTrue(config.allow_write)
         self.assertTrue(config.allow_transport)
         self.assertEqual(source, f"{self.env_path} (overrides config profiles)")
+
+    def test_fiori_deploy_uses_connection_precedence_and_explicit_dev_for_env(self):
+        flags = self.module.save_config_from_flags
+        with self.clear_sap_env():
+            flags("https://profile.example.com", "DEV", "test", "100", profile_scope=True,
+                  global_fiori_deploy=True, environment="dev")
+            self.assertTrue(self.module.load_config().allow_fiori_deploy)
+            saved = self.config_file.read_text()
+            unspecified = json.loads(saved)
+            unspecified["profiles"]["default"].pop("environment")
+            self.config_file.write_text(json.dumps(unspecified))
+            self.assertFalse(self.module.load_config().allow_fiori_deploy)
+            self.config_file.write_text(saved)
+            flags(None, None, None, None, profile_scope=True, allow_fiori_deploy=False)
+            with patch.dict(os.environ, SAP_ALLOW_FIORI_DEPLOY="1"):
+                cfg = self.module.load_config()
+                self.assertFalse(cfg.allow_fiori_deploy)
+                self.assertEqual(cfg.fiori_deploy_source, "profile")
+            self.write_dotenv(
+                "SAP_URL=https://dotenv.example.com\nSAP_USERNAME=DEV\nSAP_PASSWORD=test\n"
+                "SAP_CLIENT=200\nSAP_ALLOW_FIORI_DEPLOY=1\nSAP_ENVIRONMENT=dev\n")
+            self.assertTrue(self.module.load_config().allow_fiori_deploy)
+            for overrides in ({"SAP_ALLOW_FIORI_DEPLOY": "0"},
+                              {"SAP_ENVIRONMENT": "qas"}, {"SAP_ENVIRONMENT": "prd"}):
+                with patch.dict(os.environ, overrides):
+                    self.assertFalse(self.module.load_config().allow_fiori_deploy)
+            self.write_dotenv(self.env_path.read_text().replace("SAP_ENVIRONMENT=dev\n", ""))
+            self.assertFalse(self.module.load_config().allow_fiori_deploy)
 
     def test_status_prints_active_dotenv_source(self):
         cli_module, config_module = load_cli_module()

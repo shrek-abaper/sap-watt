@@ -40,8 +40,12 @@ arbitrary filters, entity actions or updates. Never route around that limit.
    and deletions. If a deployment is explicitly requested, use `fiori deploy
    --project DIR --app NAME --package PKG --transport TR --dry-run` first.
    Never enable capabilities on behalf of the user. A real operation requires
-   independent DEV profile `allow_fiori_deploy`, `allow_transport` and fresh
-   interactive review. No PRD, QAS, unattended mode, automatic retry or release.
+   independent Fiori deployment and transport permissions plus fresh interactive
+   review. CLI 1.7.2 uses a DEV profile; 1.7.3+ also supports
+   `SAP_ALLOW_FIORI_DEPLOY=1` with a complete environment connection and explicit
+   `SAP_ENVIRONMENT=dev`, or a global fallback for explicitly marked DEV profiles without their
+   own setting. Check the installed version and `configure --help`. No PRD,
+   QAS, unattended mode, automatic retry or release.
 4. Use `fiori verify --project DIR --app NAME` for byte comparison and
    `fiori impact --project DIR --app NAME --transport TR` to inspect membership.
    Compare backend dependencies and import order across separate TRs. Hand

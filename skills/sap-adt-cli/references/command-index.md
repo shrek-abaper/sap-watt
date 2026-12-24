@@ -97,7 +97,7 @@ before using them and do not retry them through an older compatible CLI.
 | `fiori list-apps` | --search PREFIX --top N: bounded TADIR WAPA list | scalar |
 | `fiori download` | --app BSP --output-file NEW.zip: runtime files only | scalar |
 | `fiori diff\|verify` | --app BSP --project DIR: compare dist hashes; verify exits 1 on drift | scalar |
-| `fiori deploy` | --app BSP --project DIR --package PKG --transport TR [--dry-run]: DEV only, independent profile permission plus transport authorization, interactive confirmation | scalar |
+| `fiori deploy` | --app BSP --project DIR --package PKG --transport TR [--dry-run]: DEV only, independent deployment permission plus transport authorization, interactive confirmation | scalar |
 | `fiori check` | --project DIR [--live]: check static bindings against local or selected SAP metadata; failed/partial exits 1 | scalar |
 | `fiori capabilities` | component releases, UI5 version and V2/V4 catalog metadata; unknown is not unsupported | scalar |
 | `fiori services [--search NAME] [--top N] [--binding NAME]` | one bounded Gateway page or an explicit RAP binding instead | scalar |

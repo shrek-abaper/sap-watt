@@ -144,7 +144,7 @@ class FioriTests(Base):
         delta = repo.changes({"a": "1", "b": "1"}, {"b": "2", "c": "3"})
         self.assertEqual(delta, {"added": ["c"], "changed": ["b"], "deleted": ["a"]})
 
-    def test_deploy_rejects_unattended_and_non_profile_permissions(self):
+    def test_deploy_rejects_unattended_and_unsafe_target_or_permissions(self):
         repo = self.cli.fiori_repository
         with patch.object(self.client, "make_adt_request") as request:
             result = self.invoke("deploy", "--project", ".", "--app", "ZAPP",
@@ -175,6 +175,10 @@ class FioriTests(Base):
                 patch.object(self.client, "make_adt_request", side_effect=TimeoutError) as request:
             args = (".", "ZAPP", "ZPKG", "DEVK900001")
             self.assertEqual(repo.deploy(*args, True, confirm)["plan"]["method"], "POST")
+            with self.client.connection_scope(self.cli.SapConfig(
+                    "https://sap.invalid", "DEV", "", "100", environment="dev", environment_source="explicit",
+                    from_environment=True, allow_transport=True, allow_fiori_deploy=True)):
+                self.assertEqual(repo.deploy(*args, True, confirm)["plan"]["method"], "POST")
             csrf.assert_not_called()
             confirm.assert_not_called()
             self.assertEqual(repo.deploy(*args, False, confirm).error_code, "WRITE_INCOMPLETE")

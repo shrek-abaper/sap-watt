@@ -79,9 +79,18 @@ ZIP support. These are deployed artifacts, not development sources. Use
 `fiori diff` or `fiori verify` with `--app ZAPP --project DIR`. A server without
 runtime download cannot establish equality; never infer an empty repository.
 
-Deployment is experimental. Only an operator may enable `--allow-fiori-deploy`
-on an explicitly selected DEV profile via `configure`. Also requires transport
-permission, an owned modifiable TR and object policy compliance. Use `fiori
+Deployment is experimental and DEV-only. Enable the separate permission on a
+DEV profile using `configure --profile NAME --allow-fiori-deploy`. A profile's
+explicit `false` overrides the optional `--global-allow-fiori-deploy` fallback,
+which applies only to profiles explicitly marked `environment: dev`.
+With a complete environment connection, use `SAP_ALLOW_FIORI_DEPLOY=1` and
+explicit `SAP_ENVIRONMENT=dev`; process values override the dotenv selected by
+`SAP_ADT_DOTENV`. This mode never inherits profile or global flags. Check the
+effective setting with `status`. Environment and global authorization require
+CLI 1.7.3+; 1.7.2 supports profile authorization only.
+
+Deployment also requires transport permission, an owned modifiable TR and
+object policy compliance. Use `fiori
 deploy --app ZAPP --project DIR --package ZPKG --transport TR --dry-run`
 before a separately authorized interactive invocation. No unattended approval,
 retry, service activation, TR release or automatic rollback. Unknown outcome:

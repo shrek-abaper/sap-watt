@@ -102,7 +102,7 @@ sap-watt fiori check --project ./orders
 ## 开启写入、执行或调试之前
 
 默认只读。源码写入、传输变更、执行和调试有各自独立的授权边界。
-实验性 BSP 部署仅限 DEV，要求 Profile 独立开启 `allow_fiori_deploy`、具备 `allow_transport` 并逐次交互确认。
+实验性 BSP 部署仅限 DEV，要求独立启用 [Fiori 部署权限](/sap-watt/reference/workflows/fiori/#bsp-delivery)、具备传输权限并逐次交互确认。
 执行和调试可能改变业务数据，即使源码写入被禁用也一样。不要为了完成一次诊断而自动升级权限。
 
 <LinkCard title="理解安全边界" href="/sap-watt/principles/" description="证据优先、明确授权、结果验证与人工责任" />

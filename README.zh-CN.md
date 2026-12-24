@@ -265,7 +265,7 @@ Cross Trace 读取，以及 `transport check` 和 `runtime workprocesses`。
 
 ### 安全默认值
 
-- **BSP 部署是实验性能力，仅限 DEV。** 需要选定 Profile 的独立权限 `allow_fiori_deploy`、传输权限 `allow_transport` 和当次交互确认。仅有 `allow_write` 不够。先用 `fiori deploy --dry-run` 预览，不支持无人值守部署。
+- **BSP 部署是实验性能力，仅限 DEV。** 需要[独立 Fiori 部署权限](docs/development/fiori.md#bsp-delivery)、传输权限和当次交互确认。仅有 `allow_write` 不够。先用 `fiori deploy --dry-run` 预览，不支持无人值守部署。
 
 - **默认只读。** 写入、激活与传输请求发布需要在 Profile 中开启能力，并且每次操作都重新确认 `[y/N]`。`--yes` 面向可信自动化，不是一次性总授权。标记为 `environment=prd` 的 Profile 会拒绝所有写类操作，与开关无关。
 - **调试独立授权。** `allow_debug` 默认关闭，源码写权限可保持关闭；仍限制非生产环境并逐次确认。调试会推进目标程序，可能产生业务写入，并不是只读沙箱。

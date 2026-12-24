@@ -1,5 +1,17 @@
 # Changelog
 
+## CLI 1.7.3 / plugin/docs 1.4.6 — 2026-12-24
+
+- Allow DEV Fiori deployment authorization from complete environment/dotenv
+  connections or a global fallback for explicitly marked DEV profiles.
+  Profile values win over the global setting; environment connections require
+  explicit `SAP_ENVIRONMENT=dev`.
+  Transport authorization and fresh interactive confirmation remain required.
+- Document precedence and guards in `configure --help` and `fiori deploy --help`.
+  Read-only Fiori asset inspection remains available in QAS and PRD, subject to
+  SAP endpoint availability and read permissions. Live V4 and real BSP
+  deployment remain unverified.
+
 ## CLI 1.7.2 / plugin/docs 1.4.5 — 2026-12-24
 
 - Add on-premise Fiori development to both `sap-watt` and `sap-adt`, reusing

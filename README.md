@@ -286,7 +286,7 @@ ECC 6.0 and S/4HANA are the target systems. Online use requires the ADT services
 
 ### Safety defaults
 
-- **BSP deployment is experimental and DEV-only.** It requires `allow_fiori_deploy` on the selected profile, `allow_transport` and fresh interactive confirmation. `allow_write` alone is insufficient. Preview with `fiori deploy --dry-run`; there is no unattended deployment mode.
+- **BSP deployment is experimental and DEV-only.** It requires [independent Fiori deployment permission](docs/development/fiori.md#bsp-delivery), transport permission and fresh interactive confirmation. `allow_write` alone is insufficient. Preview with `fiori deploy --dry-run`; there is no unattended deployment mode.
 
 - **Read-only by default.** Writes, activation and transport release require the capability to be enabled in the profile and a fresh `[y/N]` preview for each operation. `--yes` exists for trusted automation; it is not a blanket approval. A profile marked `environment=prd` refuses all write-class operations regardless of flags.
 - **Debug permission is independent.** `allow_debug` defaults to false; source writes can stay disabled. Non-production and per-action confirmation still apply. Debug execution can let the target write business data; this is not a read-only sandbox.

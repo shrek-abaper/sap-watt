@@ -147,9 +147,9 @@ Guidance:
   `.claude-plugin/plugin.json`). Publish the archive and SHA-256 without changing
   the latest CLI release. Verify the downloaded bytes before committing the new
   marketplace entry. Do not tag or publish a CLI version for this path.
-- CLI: `1.7.2` (single source: `pyproject.toml`; runtime/npm/installers/entry
+- CLI: `1.7.3` (single source: `pyproject.toml`; runtime/npm/installers/entry
   inherit it).
-- Plugin/docs: `1.4.5` (`.claude-plugin/plugin.json`; must equal
+- Plugin/docs: `1.4.6` (`.claude-plugin/plugin.json`; must equal
   `compatibility.json.plugin_version`).
 - The compatibility shims were removed in the 1.4.0 source tree; no released
   artifact ever contained them, so no CLI version bump was required.
