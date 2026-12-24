@@ -1,7 +1,7 @@
 # WorkBuddy
 
-通过 WorkBuddy 技能市场安装 Watt Skills，无需手动复制技能目录。
-四个 Skills 已发布至 SkillHub，可按需搜索安装；安装 Skill 不会同时安装 CLI，
+WorkBuddy 用户可从五个 Watt Skill 中按需选择，优先通过 SkillHub 搜索安装。
+安装 Skill 不会同时安装 CLI，
 也不会授予 SAP 系统访问或操作权限。
 
 ## 从技能市场安装
@@ -24,6 +24,7 @@
 | `sap-transport-gate` | 核对传输请求的变更风险、需求与测试证据 | 离线材料审查不需要；在线采集才需要 |
 | `sap-integration-wiki` | 查询 SAP 与 Java、Python、.NET、Node.js、BTP 等的集成方式 | 不需要 |
 | `sap-adt-cli` | 在线开发、诊断、测试、变更与工程证据工作流 | 在线操作需要；解释已有材料不需要 |
+| `sap-fiori-dev` | [Fiori 开发](../development/fiori.md)：发现 Gateway 服务、生成应用、检查注解与只读联调 | 审阅已有材料无需 CLI；工程命令需要 CLI 1.7.2+，仅在线操作需要 SAP 连接 |
 
 不必一次安装全部技能。只想先体验时，安装 `abap-code-review`，
 使用一份允许分享的 ABAP 源码即可开始。

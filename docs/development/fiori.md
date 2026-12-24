@@ -6,12 +6,34 @@ Start with `--profile dev fiori capabilities`; a missing catalog is not evidence
 that every service is missing. Check `fiori services --search NAME` or
 `fiori services --binding BINDING`. Use an actual same-origin service root.
 
-For generation, mock preview, lint and build, install the optional adapter from a
-trusted checkout of the matching release (Node 22.13+):
+## Optional engine
+
+Only generation, mock preview, lint and build need the Node.js engine.
+Install Node.js with npm first. The locked dependencies support Node.js
+22.23.4+ on 22.x, 24.22.1+ on 24.x or 26.12.1+ on 26.x. Watt does not
+install Node.js or change your PATH.
+
+On first use, confirm the npm download in the terminal to continue the same
+command. Declining or running non-interactively never triggers installation.
+To prepare an environment explicitly (including CI):
 
 ```bash
-npm ci --prefix packaging/npm/fiori-engine --ignore-scripts --no-audit
-export WATT_FIORI_ENGINE="$PWD/packaging/npm/fiori-engine"
+sap-watt fiori setup --check  # no download; exit 1 if not ready
+sap-watt fiori setup          # install if missing
+sap-watt fiori setup --upgrade  # reinstall the version pinned by this CLI
+```
+
+Both CLI entries share `~/.sap-adt-cli/fiori/`. The adapter and lockfile ship
+with the CLI. Setup runs `npm ci` with lifecycle scripts disabled in a staging
+directory, without SAP credentials or project data. It needs npm registry
+access or a populated cache. A changed bundle uses a separate directory;
+`--upgrade` never selects unpinned packages. An explicit absolute
+`WATT_FIORI_ENGINE` overrides managed installation. Unset it to let Watt
+manage the engine. No checkout or environment variable is otherwise required.
+
+## Generate and preview
+
+```bash
 sap-watt --profile dev fiori create --service /sap/opu/odata/sap/ZORDER_SRV/ \
   --entity Orders --app-id demo.orders --ui5-version 1.96.1 --output ./orders
 sap-watt fiori inspect --project ./orders

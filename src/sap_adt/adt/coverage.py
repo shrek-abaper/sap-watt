@@ -161,6 +161,7 @@ LOCAL_COMMANDS = [
     "status", "configure", "profile list", "profile use", "profile remove",
     "credentials set", "credentials forget", "credentials status",
     "credentials doctor", "discovery", "debug serve", "debug status", "fiori doctor",
+    "fiori setup",
 ]
 
 EXTERNAL_COMMANDS = [

@@ -183,6 +183,9 @@ raw EDMX, declared contract and manifest; no business rows. Do not share it.
 External references are counted, not fetched. Never infer effective permissions,
 complete value helps or deployment support from metadata. Partial evidence exits
 1; unresolved entity types block export. `fiori doctor` only locates local tools.
+Use `fiori setup --check` before generation, mock preview, lint or build.
+If missing, ask the operator to run `fiori setup` or approve the npm prompt.
+Never install or refresh dependencies without consent.
 
 ```bash
 sap-adt --profile dev get-rap cds ZI_ORDER

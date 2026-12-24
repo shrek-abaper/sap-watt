@@ -12,22 +12,12 @@ from ..adt import rap
 from ..evidence.artifacts import read_json
 from .contract import describe
 from .services import MAX_BYTES
+from .setup import engine_path, setup
 
 
-def engine_path():
-    configured = os.environ.get("WATT_FIORI_ENGINE")
-    if configured and not Path(configured).is_absolute():
-        raise ValueError("WATT_FIORI_ENGINE must be an absolute directory")
-    if configured:
-        return Path(configured).resolve()
-    return Path(__file__).resolve().parent.parent.parent.parent / "packaging/npm/fiori-engine"
-
-
-def engine(operation, **options):
-    root = engine_path()
+def engine(operation, confirm=None, **options):
+    root = Path(setup(confirm=confirm or (lambda _: False))["path"])
     node = shutil.which("node")
-    if not node or not (root / "index.cjs").is_file() or not (root / "node_modules").is_dir():
-        raise ValueError("Install the optional Fiori engine and set WATT_FIORI_ENGINE to its directory")
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR") if k in os.environ}
     with TemporaryDirectory() as temp:
         env.update(HOME=temp, USERPROFILE=temp, TMPDIR=temp, TEMP=temp, TMP=temp,
@@ -41,7 +31,7 @@ def engine(operation, **options):
         return result.stdout
 
 
-def tooling(project, task):
+def tooling(project, task, confirm=None):
     info = inspect(project)
     root = Path(info["webapp"])
     if any(p.is_symlink() for p in root.rglob("*")):
@@ -56,7 +46,7 @@ def tooling(project, task):
         (stage / "ui5.yaml").write_text(
             'specVersion: "4.0"\nmetadata:\n  name: watt-build\ntype: application\n'
             'builder:\n  resources:\n    excludes: ["/test/**", "/localService/**"]\n')
-        result = engine(task, project=str(stage), dest=str(stage / "dist"))
+        result = engine(task, confirm=confirm, project=str(stage), dest=str(stage / "dist"))
         if task == "lint":
             reports = json.loads(result)
             for report in reports:
@@ -107,7 +97,7 @@ def service_path(uri):
     return uri.rstrip("/") + "/"
 
 
-def create(service, metadata, entity, app_id, output, ui5_version, template):
+def create(service, metadata, entity, app_id, output, ui5_version, template, confirm=None):
     if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", app_id):
         raise ValueError("Use a lowercase dotted app ID")
     if not re.fullmatch(r"\d+\.\d+\.\d+", ui5_version):
@@ -138,7 +128,7 @@ def create(service, metadata, entity, app_id, output, ui5_version, template):
         raise ValueError("Choose an entity set declared and resolved in metadata")
     with TemporaryDirectory(dir=target.parent) as temp:
         folder = Path(temp).resolve() / "app"
-        engine("create", output=str(folder), id=app_id, metadata=raw, uri=uri,
+        engine("create", confirm=confirm, output=str(folder), id=app_id, metadata=raw, uri=uri,
                entity=entity, protocol=contract["service"]["protocol"], ui5=ui5_version)
         info = inspect(folder)
         if info["app_id"] != app_id or service_path(info["service"]) != uri or entity not in info["entities"]:
@@ -154,11 +144,11 @@ def create(service, metadata, entity, app_id, output, ui5_version, template):
     return inspect(target)
 
 
-def preview(project, port, resources):
+def preview(project, port, resources, confirm=None):
     info = inspect(project)
     root = Path(info["webapp"])
     if any(p.is_symlink() for p in root.rglob("*")):
         raise ValueError("Preview does not serve symlinks")
-    engine("mock", uri=service_path(info["service"]), webapp=str(root), port=port,
+    engine("mock", confirm=confirm, uri=service_path(info["service"]), webapp=str(root), port=port,
            metadata=str(local_file(root, info["metadata"])), resources=resources)
     return {"mode": "mock", "stopped": True}

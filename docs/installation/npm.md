@@ -42,7 +42,9 @@ npx caches the package, and the runtime you installed, under
    previous runtime on failure;
 5. self-tests `sap-adt --version` via the absolute install path.
 
-A normal `sap-adt` invocation never downloads or upgrades anything. The
+Normal commands do not silently install or upgrade the CLI runtime.
+The [optional Fiori engine](../development/fiori.md#optional-engine) has its
+own Node.js requirements and an explicit first-use installation prompt. The
 runtime lives inside the npm package directory; upgrading the package
 requires re-running `install`.
 

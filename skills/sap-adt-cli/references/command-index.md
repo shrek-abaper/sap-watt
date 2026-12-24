@@ -87,6 +87,7 @@ before using them and do not retry them through an older compatible CLI.
 | `get-rap <cds\|bdef\|srvd\|srvb\|ddlx\|drul\|dtdc> <N>` | explicit CDS/RAP and related sources or binding metadata/service URLs/status; partial binding evidence exits 1 | source\|scalar |
 | `odata-read <SERVICE_ROOT> [--entity-set E] [--top N] [--max-bytes N]` | same-origin runtime metadata or bounded entity GET; no actions, redirects, arbitrary query or next-page traversal | scalar\|rows |
 | `fiori doctor` | locate Node/npm locally (Fiori group: 1.7.2+, JSON/text only) | scalar |
+| `fiori setup` | [--check or --upgrade]: check locally, install or refresh the CLI-pinned Fiori engine with npm; no SAP access | scalar |
 | `fiori inspect` | --project DIR: local manifest, data sources, entities and UI5 version | scalar |
 | `fiori create` | --service ROOT or --metadata FILE, --app-id ID --entity SET --output NEW --ui5-version VERSION: generate List Report/Object Page | scalar |
 | `fiori preview` | --project DIR --mock or --live --resources DIR: foreground loopback server; private readiness URL, stop with Ctrl+C | scalar |

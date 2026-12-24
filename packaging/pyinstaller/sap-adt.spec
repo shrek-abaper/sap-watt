@@ -25,6 +25,8 @@ _SRC = os.path.join(_REPO_ROOT, "src")
 block_cipher = None
 
 _datas = copy_metadata("sap-adt-cli")
+for name in ("index.cjs", "package.json", "package-lock.json"):
+    _datas.append((os.path.join(_SRC, "sap_adt", "fiori", "engine", name), "sap_adt/fiori/engine"))
 
 a = Analysis(
     [os.path.join(_SRC, "sap_adt", "__main__.py")],

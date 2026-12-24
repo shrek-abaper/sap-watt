@@ -39,3 +39,7 @@ sap-adt = "sap_adt.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+exclude = ["sap_adt.fiori.engine.node_modules*"]
+
+[tool.setuptools.package-data]
+"sap_adt.fiori.engine" = ["index.cjs", "package.json", "package-lock.json"]

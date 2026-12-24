@@ -108,7 +108,7 @@ SAP 工作横跨角色与系统边界。读取源码只是其中一环，还需�
 
 Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-cli`）。使用旧 `sap-engineering` 市场的用户需要[迁移到 `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering)。插件只分发 Skill 文档，不会安装 CLI。要求 Claude Code ≥ 2.1.224。
 
-**WorkBuddy** 的 [SkillHub 市场](docs/agents/workbuddy.md)已上架四个 Skill。使用 Fiori 时，请手动导入完整的 [`sap-fiori-dev` 目录](skills/sap-fiori-dev/)。安装 Skill 不会同时安装 CLI。
+**WorkBuddy** 用户可按需选用五个 Watt Skill，包括 `sap-fiori-dev`。SkillHub 安装与手动导入方式见 [WorkBuddy 接入指南](docs/agents/workbuddy.md)。安装 Skill 不会同时安装 CLI。
 
 **其他 Agent** 直接加载 `SKILL.md` 目录：把完整的 Skill 目录（含 `references/`，不能只复制 `SKILL.md`）放入你的 Agent 会扫描的位置。部分工具读取 `~/.agents/skills/`，另一些使用自己的目录或导入界面。具体流程见 [docs/agents/generic-skills.md](docs/agents/generic-skills.md)，以及下方的[支持的 Agent](#支持的-agent)。
 
@@ -116,7 +116,7 @@ Skill 位于 `sap-watt-skills` 命名空间（例如 `/sap-watt-skills:sap-adt-c
 
 `sap-adt-cli` 的所有在线操作都需要 CLI；`sap-transport-gate` 的在线采集需要 CLI。`abap-code-review` 与 `sap-integration-wiki` 始终不需要。
 
-**Fiori 开发：** 先用 `sap-watt --version` 和 `sap-watt fiori --help` 确认命令可用。Fiori 命令需要 CLI 1.7.2+，也可使用兼容的 `sap-adt`。本地检查清单和服务契约无需连接 SAP。生成应用、Mock 预览、Lint 和构建还需要[可选 Node.js 引擎](docs/development/fiori.md)（Node.js 22.13+），即使通过 Python 安装 CLI 也一样。在线读取复用已有 SAP Profile，但 ADT 可用不代表已获得 Gateway 权限。
+**Fiori 开发：** Fiori 命令需要 CLI 1.7.2+，也可使用兼容的 `sap-adt`。生成应用、Mock 预览、Lint 和构建需要 [Node.js 和 npm](docs/development/fiori.md#optional-engine)。先用 `sap-watt fiori setup --check` 检查环境，再运行 `sap-watt fiori setup`，或在首次使用时确认安装。本地检查应用清单和服务契约无需引擎或 SAP 连接。在线读取复用已有 SAP Profile，但 ADT 可用不代表已获得 Gateway 权限。
 
 已安装 Node.js ≥ 18 时（该渠道不需要 Python）：
 
@@ -126,7 +126,7 @@ sap-watt install
 sap-watt --version
 ```
 
-npm 包安装的是启动器，`sap-watt install` 负责下载、校验并安装对应平台的运行时。普通的 `sap-watt` 调用不会下载或升级任何内容。自包含运行时支持 Linux x86_64、Windows x86_64，以及 macOS 15+ 的 Intel 和 Apple Silicon 实验性运行时。
+npm 包安装的是启动器，`sap-watt install` 负责下载、校验并安装对应平台的运行时。普通命令不会静默安装或升级运行时。自包含运行时支持 Linux x86_64、Windows x86_64，以及 macOS 15+ 的 Intel 和 Apple Silicon 实验性运行时。
 
 Windows 上没有 Node.js 或 Python 时，可以从 [Releases](https://github.com/shrek-abaper/sap-watt/releases) 下载未签名的 `sap-adt-<ver>-windows-x86_64-setup.exe`。已验证范围和限制见 [Windows 安装指南](docs/installation/windows.md)。
 

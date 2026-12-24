@@ -28,6 +28,7 @@ Errors on stderr: `{ "ok": false, …, "error": {"code","message","http_status",
 | `objects` | search-object, get-package, where-used, activation inactive | `{objects:[{name,type,uri,package,description}]}`; where-used may add optional `usage_line`/`usage_uri` |
 | `rows` | run-sql, preview-data, odata-read --entity-set | `{columns:[{name,type}], rows:[[…]]}`; OData adds budgets, returned/limit_reached/truncated and non-followed pagination |
 | `scalar` | fiori doctor/capabilities/services/describe/export | JSON or text; executable paths, availability evidence, service list/binding, declared EDMX contract, or private ZIP path/manifest/hash. Partial evidence exits 1. |
+| `scalar` | fiori setup | JSON or text: `status` (`ready` or `failed`), `path`, `managed`, `node`, `npm`, `hint`. Unavailable `--check` exits 1 without installing. |
 | `scalar` | fiori inspect/create/annotations/check/impact/lint/build | Project and static reference evidence, findings, or generated paths. `failed` or partial exits 1; no release decision. |
 | `scalar` | fiori list-apps/download/diff/verify/deploy | BSP registrations, runtime artifact hashes, differences or approved plan and readback. Unconfirmed mutation is `WRITE_INCOMPLETE`. |
 | `scalar` | fiori preview | Foreground process prints a session-local readiness URL, not a completed check. Keep private and stop after use. |

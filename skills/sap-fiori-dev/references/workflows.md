@@ -1,10 +1,13 @@
 # Engineering steps
 
 Commands below use `sap-watt`; use one compatible entry and a verified profile.
-The optional adapter needs Node 22.13+ and a trusted matching checkout of
-`packaging/npm/fiori-engine`. Ask the operator to run `npm ci --ignore-scripts`
-there and set `WATT_FIORI_ENGINE` to that absolute directory. `fiori doctor`
-locates executables only. Adapter absence must not block service inspection.
+For create, mock preview, lint or build, check `fiori setup --check` first.
+Exit 1 means not ready; report the Node/npm requirements from `data.hint`.
+Ask the operator to run `fiori setup` or approve the first-use npm prompt.
+Never supply consent on their behalf. `fiori setup --upgrade` reinstalls the
+CLI-pinned bundle, not arbitrary newer packages. An absolute `WATT_FIORI_ENGINE`
+is user-managed. `fiori doctor` locates executables only. Adapter absence must
+not block service inspection or live preview.
 
 ## Generate and preview
 

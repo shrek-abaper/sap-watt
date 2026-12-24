@@ -121,7 +121,7 @@ Choose the skills you need. Reviewing supplied files needs no CLI. Install the C
 
 The skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-skills:sap-adt-cli`). Existing users of the `sap-engineering` marketplace must [migrate to `sap-watt`](docs/agents/claude-code.md#migrate-from-sap-engineering). The plugin distributes Skill documentation only; it does not install the CLI. Requires Claude Code ≥ 2.1.224.
 
-**WorkBuddy** lists four skills on [SkillHub](docs/agents/workbuddy.md). For Fiori, manually import the complete [`sap-fiori-dev` folder](skills/sap-fiori-dev/). Installing a skill does not install the CLI.
+**WorkBuddy** users can choose from five Watt skills, including `sap-fiori-dev`. See the [WorkBuddy guide](docs/agents/workbuddy.md) for SkillHub installation and manual import. Installing a skill does not install the CLI.
 
 **Other agents** load plain `SKILL.md` folders: copy the complete skill folder — references included, not just `SKILL.md` — into the directory your agent scans. Some discover `~/.agents/skills/`; others use their own directory or an import UI. See [docs/agents/generic-skills.md](docs/agents/generic-skills.md) for the documented flows and [Supported agents](#supported-agents) below.
 
@@ -129,7 +129,7 @@ The skills appear under the `sap-watt-skills` namespace (for example `/sap-watt-
 
 `sap-adt-cli` needs the CLI for every online operation, and `sap-transport-gate` needs it for online transport collection. `abap-code-review` and `sap-integration-wiki` never do.
 
-**Fiori development:** Check `sap-watt --version` and `sap-watt fiori --help` first. Fiori commands require CLI 1.7.2+ (or compatible `sap-adt`). Local manifest inspection and contract checks need no SAP connection. Generation, mock preview, lint and build also require the [optional Node.js engine](docs/development/fiori.md) (Node.js 22.13+), even with the Python CLI. Live reads reuse your SAP profile; Gateway access is independent of ADT access.
+**Fiori development:** Fiori commands require CLI 1.7.2+ (or compatible `sap-adt`). Generation, mock preview, lint and build need [Node.js and npm](docs/development/fiori.md#optional-engine). Run `sap-watt fiori setup --check` to check readiness, then `sap-watt fiori setup` or approve installation on first use. Local manifest and contract checks need neither the engine nor SAP. Live reads reuse your SAP profile; Gateway access is independent of ADT access.
 
 With Node.js ≥ 18 (no Python required for this channel):
 
@@ -139,7 +139,7 @@ sap-watt install
 sap-watt --version
 ```
 
-The npm package installs a launcher; `sap-watt install` fetches, verifies and installs the platform runtime. A normal `sap-watt` call never downloads or upgrades anything. Linux x86_64 and Windows x86_64 runtimes are available, plus experimental macOS 15+ runtimes for Intel and Apple Silicon.
+The npm package installs a launcher; `sap-watt install` fetches, verifies and installs the platform runtime. Ordinary commands never silently install or upgrade the runtime. Linux x86_64 and Windows x86_64 runtimes are available, plus experimental macOS 15+ runtimes for Intel and Apple Silicon.
 
 On Windows without Node.js or Python, download the unsigned `sap-adt-<ver>-windows-x86_64-setup.exe` from the [releases](https://github.com/shrek-abaper/sap-watt/releases). See the [Windows guide](docs/installation/windows.md) for verified scope and limitations.
 

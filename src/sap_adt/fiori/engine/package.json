@@ -2,7 +2,7 @@
   "name": "watt-fiori-engine",
   "private": true,
   "version": "1.0.0",
-  "engines": { "node": ">=22" },
+  "engines": { "node": "^22.23.4 || ^24.22.1 || ^26.12.1" },
   "dependencies": {
     "@ui5/cli": "4.1.0",
     "@ui5/linter": "1.23.10",

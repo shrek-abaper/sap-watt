@@ -1,5 +1,7 @@
 """Offline OP Fiori contract and connection-boundary checks."""
 import json
+import os
+import subprocess
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -29,6 +31,82 @@ V2 = """<Edmx xmlns="http://schemas.microsoft.com/ado/2007/06/edmx" Version="1.0
 class FioriTests(Base):
     def invoke(self, *args):
         return CliRunner().invoke(self.cli.cli, ["--format", "json", "fiori", *args])
+
+    def test_setup_check_and_noninteractive_create_never_install(self):
+        from sap_adt.fiori import setup
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, WATT_FIORI_ENGINE=""), \
+                patch.object(setup.config, "CONFIG_DIR", Path(tmp) / "user"), \
+                patch.object(setup, "_node_version", return_value="v22.23.4"), \
+                patch.object(setup.shutil, "which", return_value="npm"), \
+                patch.object(setup, "_install") as install, patch.object(self.cli, "load_config") as config:
+            check = self.invoke("setup", "--check")
+            self.assertEqual(check.exit_code, 1, check.output)
+            self.assertEqual(json.loads(check.output)["data"]["status"], "failed")
+            self.assertFalse(setup.config.CONFIG_DIR.exists())
+            self.assertNotEqual(self.invoke("setup", "--check", "--upgrade").exit_code, 0)
+            xml = Path(tmp) / "data.xml"
+            xml.write_text(V2)
+            args = ["create", "--metadata", str(xml), "--app-id", "demo.test",
+                    "--ui5-version", "1.96.1", "--output", str(Path(tmp) / "app"), "--entity", "Items"]
+            for name in ("sap-adt", "sap-watt"):
+                result = CliRunner().invoke(self.cli.cli, ["fiori", *args], prog_name=name)
+                self.assertNotEqual(result.exit_code, 0)
+                self.assertIn(f"{name} fiori setup", result.output)
+            install.assert_not_called()
+            config.assert_not_called()
+
+    def test_lazy_install_decline_accept_reuse_and_failed_upgrade(self):
+        from sap_adt.fiori import setup
+
+        def run(args, **kwargs):
+            if args[0] == "npm":
+                self.assertIn("--ignore-scripts", args)
+                self.assertNotIn("SAP_PASSWORD", kwargs["env"])
+                stage = kwargs["cwd"]
+                for name, version in setup._manifest()["dependencies"].items():
+                    package = stage / "node_modules" / name / "package.json"
+                    package.parent.mkdir(parents=True)
+                    package.write_text(json.dumps({"version": version}))
+            return Mock(returncode=0, stdout="[]")
+
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, WATT_FIORI_ENGINE="", SAP_PASSWORD="test"), \
+                patch.object(setup.config, "CONFIG_DIR", Path(tmp) / "user"), \
+                patch.object(setup, "_node_version", return_value="v24.22.1"), \
+                patch.object(setup.shutil, "which", side_effect=lambda name: name), \
+                patch.object(self.cli, "_stdin_is_tty", return_value=True), \
+                patch.object(self.cli.click, "confirm", side_effect=[False, True]) as confirm, \
+                patch.object(subprocess, "run", side_effect=run) as process:
+            webapp = Path(tmp) / "webapp"
+            webapp.mkdir()
+            (webapp / "manifest.json").write_text('{"sap.app":{"id":"demo.app"},"sap.ui5":{}}')
+            args = ["lint", "--project", tmp]
+            self.assertNotEqual(self.invoke(*args).exit_code, 0)
+            process.assert_not_called()
+            for command in (args, args, ["setup"], ["setup", "--check"]):
+                result = self.invoke(*command)
+                self.assertEqual(result.exit_code, 0, result.output)
+            self.assertEqual(confirm.call_count, 2)
+            if os.name != "nt":
+                self.assertEqual(setup.config.CONFIG_DIR.stat().st_mode & 0o077, 0)
+            self.assertEqual([call.args[0][0] for call in process.call_args_list], ["npm", "node", "node"])
+            process.side_effect = subprocess.CalledProcessError(1, ["npm"])
+            self.assertNotEqual(self.invoke("setup", "--upgrade").exit_code, 0)
+            self.assertEqual(self.invoke("setup", "--check").exit_code, 0)
+
+    def test_setup_respects_external_path_and_node_requirements(self):
+        from sap_adt.fiori import setup
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, WATT_FIORI_ENGINE=tmp), \
+                patch.object(setup, "_node_version", return_value="v22.23.4") as version, \
+                patch.object(setup, "_install") as install:
+            result = self.invoke("setup", "--upgrade")
+            self.assertIn("WATT_FIORI_ENGINE", result.output)
+            os.environ["WATT_FIORI_ENGINE"] = ""
+            for unsupported in (None, "v18.20.0", "v22.13.0"):
+                version.return_value = unsupported
+                check = self.invoke("setup", "--check")
+                self.assertEqual(check.exit_code, 1)
+                self.assertIn("Node.js", json.loads(check.output)["data"]["hint"])
+            install.assert_not_called()
 
     def test_impact_joins_observed_service_to_binding_and_reports_missing_tr_member(self):
         module = self.cli.fiori_impact_analysis

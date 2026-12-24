@@ -137,7 +137,8 @@ def operation(command, params=None):
             command == "git trace" and params.get("output_file")) or (
             command in ("config-data read", "quality-check") and params.get("output_file")):
         kind, risk = "local_write", "low"
-    elif command.startswith(("profile ", "credentials ")) or command in ("configure", "update"):
+    elif (command.startswith(("profile ", "credentials ")) or command in ("configure", "update")
+          or (command == "fiori setup" and not params.get("check"))):
         kind, risk = "local_maintenance", "medium"
     else:
         kind, risk = "read", "low"

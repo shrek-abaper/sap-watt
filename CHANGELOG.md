@@ -1,5 +1,22 @@
 # Changelog
 
+## CLI 1.7.2 / plugin/docs 1.4.5 — 2026-12-24
+
+- Add on-premise Fiori development to both `sap-watt` and `sap-adt`, reusing
+  SAP profiles and credentials for Gateway discovery, EDMX export, annotation
+  checks and bounded read-only live preview.
+- Generate Fiori elements apps, preview mock data, lint and build using an
+  optional Node.js engine. Run `fiori setup --check` to check prerequisites;
+  install with `fiori setup` or confirm on first use. Non-interactive project
+  commands do not install dependencies.
+- Add BSP comparison, RAP and transport impact evidence, and experimental
+  DEV-only deployment requiring independent permission, transport controls
+  and interactive confirmation. Add `sap-fiori-dev` as the fifth Skill.
+- Verification limits: V2 discovery, metadata export and bounded live reads
+  were exercised on SAP. V4 was tested offline only. Full browser interaction
+  and BSP deployment were not verified; repository access returned HTTP 403.
+  Modern UI5 lint rules may flag older on-premise targets.
+
 ## CLI 1.7.1 / plugin/docs 1.4.4 — 2026-12-19
 
 - Fix MCP tool discovery and stdio startup on supported Click versions. Report

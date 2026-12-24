@@ -13,6 +13,8 @@ build/
 venv/
 env/
 .Python
+/packaging/npm/fiori-engine/node_modules/
+/src/sap_adt/fiori/engine/node_modules/
 
 # Credentials & secrets — never commit
 .env

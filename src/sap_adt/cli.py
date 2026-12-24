@@ -148,7 +148,7 @@ def _profile_name():
                                                  for key in ("binding", "transport", "live")):
             return None
         if (command.startswith("git ") or command in ("unit skeleton", "update", "delivery pack",
-                                                     "fiori doctor", "fiori inspect", "fiori annotations",
+                                                     "fiori doctor", "fiori setup", "fiori inspect", "fiori annotations",
                                                      "fiori lint", "fiori build")
                 or (command in ("fiori check", "fiori preview") and not click.get_current_context().params.get("live"))
                 or (command == "fiori create" and click.get_current_context().params.get("metadata"))):
@@ -2773,6 +2773,20 @@ def _fiori_output(operation, **options):
         raise SystemExit(1)
 
 
+def _confirm_fiori_install(root):
+    return _stdin_is_tty() and click.confirm(
+        f"Install the optional Fiori engine with npm ci (locked dependencies, "
+        f"scripts disabled) in {root}?", default=False, err=True)
+
+
+@fiori_group.command("setup")
+@click.option("--check", is_flag=True, help="Check readiness without installing (exit 1 if unavailable).")
+@click.option("--upgrade", is_flag=True, help="Reinstall the engine pinned by this CLI.")
+def fiori_setup(check, upgrade):
+    """Install the optional Fiori engine with npm in the current user's directory."""
+    _fiori_output(fiori_project.setup, check=check, upgrade=upgrade)
+
+
 @fiori_group.command("doctor")
 def fiori_doctor():
     """Locate optional Node.js and npm executables without logging in."""
@@ -2826,7 +2840,7 @@ def fiori_inspect(project):
 @click.option("--template", type=click.Choice(["list-report"]), default="list-report")
 def fiori_create(**options):
     """Generate a List Report/Object Page using the optional Fiori engine."""
-    _fiori_output(fiori_project.create, **options)
+    _fiori_output(fiori_project.create, confirm=_confirm_fiori_install, **options)
 
 
 @fiori_group.command("preview")
@@ -2839,7 +2853,10 @@ def fiori_preview(mock, live, **options):
     """Serve a trusted webapp on loopback until interrupted."""
     if mock and live:
         raise click.UsageError("Choose either --mock or --live")
-    _fiori_output(fiori_preview_server.live if live else fiori_project.preview, **options)
+    if live:
+        _fiori_output(fiori_preview_server.live, **options)
+    else:
+        _fiori_output(fiori_project.preview, confirm=_confirm_fiori_install, **options)
 
 
 @fiori_group.command("annotations")
@@ -2861,14 +2878,14 @@ def fiori_check(**options):
 @click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
 def fiori_lint(project):
     """Run UI5 Linter in an isolated copy; findings can target newer UI5 releases."""
-    _fiori_output(fiori_project.tooling, project=project, task="lint")
+    _fiori_output(fiori_project.tooling, project=project, task="lint", confirm=_confirm_fiori_install)
 
 
 @fiori_group.command("build")
 @click.option("--project", required=True, type=click.Path(exists=True, file_okay=False))
 def fiori_build(project):
     """Build a new dist with UI5 CLI and a fixed application configuration."""
-    _fiori_output(fiori_project.tooling, project=project, task="build")
+    _fiori_output(fiori_project.tooling, project=project, task="build", confirm=_confirm_fiori_install)
 
 
 @fiori_group.command("list-apps")

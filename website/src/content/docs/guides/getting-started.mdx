@@ -42,7 +42,7 @@ Watt 由 **CLI、Skills 与你选择的 AI Agent** 协同工作，不内嵌大�
 
 </Steps>
 
-<LinkCard title="WorkBuddy 接入" href="/sap-watt/agents/workbuddy/" description="通过技能市场安装四个 Watt Skills，先从离线场景开始" />
+<LinkCard title="WorkBuddy 接入" href="/sap-watt/agents/workbuddy/" description="按需选用五个 Watt Skill，了解 SkillHub 安装与手动导入方式" />
 <LinkCard title="Codex 与其他 Agent" href="/sap-watt/agents/generic-skills/" description="完整 Skill 目录与技能包的通用接入方式" />
 
 ## 路径 B：安装 CLI，连接 SAP
@@ -90,7 +90,7 @@ sap-watt fiori inspect --project ./orders
 sap-watt fiori check --project ./orders
 ```
 
-生成应用、Mock 预览、Lint 和构建另需可选引擎（Node.js 22.13+）。在线联调复用已有 SAP Profile；ADT 可用不代表 Gateway 服务已发布或已授权。
+生成应用、Mock 预览、Lint 和构建另需 Node.js 和 npm。用 `sap-watt fiori setup --check` 检查环境，按提示准备好 Node.js 后，首次使用时确认安装引擎即可。非交互环境请先运行 `sap-watt fiori setup`。在线联调复用已有 SAP Profile；ADT 可用不代表 Gateway 服务已发布或已授权。
 
 <LinkCard title="本地部署环境的 Fiori 开发" href="/sap-watt/reference/workflows/fiori/" description="安装可选引擎，从 OData 服务生成应用，区分 Mock、只读联调与 BSP 交付" />
 
