@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from click.testing import CliRunner
 
@@ -420,6 +420,37 @@ class SapAdtCliConfigTests(unittest.TestCase):
             self.assertTrue(module.load_config(profile="qas").allow_debug)
             self.assertFalse(module.load_config(profile="dev").allow_debug)
 
+    def test_configure_settings_flags_do_not_open_wizard_or_reset_existing_settings(self):
+        cli_module, module = load_cli_module()
+        module.CONFIG_FILE = self.config_file
+        module._OLD_CONFIG_FILE = self.old_config_file
+        module.credentials.set_registry_override([self.keystore])
+        with self.clear_sap_env():
+            module.save_profile(
+                name="custom", url="https://sap.example.invalid", username="OFFLINE",
+                password="offline", client="000", allow_write=True, allow_transport=True,
+                verify_ssl=False,
+            )
+            runner = CliRunner()
+            with patch.object(cli_module, "run_configure_wizard") as wizard, \
+                    patch.object(module.credentials, "save", wraps=module.credentials.save) as save:
+                for flags in (["--environment", "qas"], ["--language", "ZH"],
+                              ["--no-allow-transport"], ["--global-allow-write"]):
+                    result = runner.invoke(cli_module.cli, [
+                        "--format", "json", "--profile", "custom", "configure", *flags,
+                    ])
+                    self.assertEqual(result.exit_code, 0, result.output)
+                    self.assertTrue(json.loads(result.stdout)["data"]["saved"])
+                wizard.assert_not_called()
+                save.assert_not_called()
+            config = module.load_config(profile="custom")
+            self.assertEqual(config.environment, "qas")
+            self.assertEqual(config.language, "ZH")
+            self.assertTrue(config.allow_write)
+            self.assertFalse(config.allow_transport)
+            self.assertFalse(config.verify_ssl)
+            self.assertEqual(module.get_global_capabilities(), (True, False))
+
     def test_policy_defaults_to_none_and_explicit_empty_lists_survive_unrelated_saves(self):
         connection = dict(url="https://qas.example.invalid", username="OFFLINE",
                           password="offline", client="000")
@@ -604,8 +635,8 @@ class SapAdtCliConfigTests(unittest.TestCase):
         for answer, expected in (("", False), ("y", True)):
             with self.subTest(answer=answer), self.clear_sap_env(), \
                     patch("builtins.input", side_effect=[
-                        "qas", "https://qas.example.invalid", "OFFLINE", "000",
-                        "EN", "y", "N", "N", answer,
+                        "qas", "", "https://qas.example.invalid", "OFFLINE", "000",
+                        "EN", "y", "N", "N", answer, "N", "y",
                     ]), patch("getpass.getpass", return_value="offline"), patch("builtins.print"):
                 config = self.module.run_configure_wizard()
                 self.assertEqual(config.allow_debug, expected)
@@ -618,12 +649,76 @@ class SapAdtCliConfigTests(unittest.TestCase):
             )
             self.module.set_global_capabilities(not writes, not writes)
             with self.subTest(writes=writes), self.clear_sap_env(), \
-                    patch("builtins.input", side_effect=[""] * 8 + ["y"]), \
+                    patch("builtins.input", side_effect=[""] * 9 + ["y", "", "y"]), \
                     patch("getpass.getpass", return_value=""), patch("builtins.print"):
                 config = self.module.run_configure_wizard()
             self.assertEqual(config.allow_write, writes)
             self.assertEqual(config.allow_transport, writes)
             self.assertTrue(config.allow_debug)
+
+    def test_wizard_reviews_and_saves_explicit_environment_and_dev_permissions(self):
+        secret = "test-password-not-for-preview"
+        with self.clear_sap_env(), patch("builtins.input", side_effect=[
+                "custom", "wrong", "dev", "https://sap.example.invalid:8000", "OFFLINE",
+                "100", "", "", "", "y", "", "y", "y", "y",
+        ]), patch("getpass.getpass", return_value=secret), patch("builtins.print") as show:
+            config = self.module.run_configure_wizard()
+        output = "\n".join(str(args[0]) for args, _ in show.call_args_list)
+        for line in ("Environment:         dev", "SAP Password:        will be set",
+                     "ABAP execution: enabled", "Fiori/BSP deployment: enabled",
+                     "Source write: disabled", "Transport write: enabled",
+                     "SSL verification:    enabled", "SAP connection not tested"):
+            self.assertIn(line, output)
+        self.assertNotIn(secret, output)
+        self.assertNotIn(secret, self.config_file.read_text())
+        self.assertTrue(config.allow_execute)
+        self.assertTrue(config.allow_fiori_deploy)
+        self.assertFalse(config.allow_write)
+        self.assertEqual(config.client, "100")
+
+    def test_wizard_default_cancel_does_not_save_or_migrate_legacy_config(self):
+        self.write_json_config(url="https://user:url-secret@sap.example.invalid?token=url-token")
+        before = self.config_file.read_bytes()
+        new_secret = "test-replacement-not-for-preview"
+        with self.clear_sap_env(), patch("builtins.input", side_effect=[
+                "", "prd", "", "", "", "", "", "",
+        ]) as prompt, patch("getpass.getpass", return_value=new_secret), \
+                patch("builtins.print") as show:
+            result = self.module.run_configure_wizard()
+        self.assertIsNone(result)
+        self.assertEqual(prompt.call_args_list[-1], call("Save this profile (y/n) [n]: "))
+        self.assertEqual(self.config_file.read_bytes(), before)
+        self.assertFalse(self.keystore.data)
+        transcript = str(show.call_args_list) + str(prompt.call_args_list)
+        for secret in (new_secret, "url-secret", "url-token", "json-secret"):
+            self.assertNotIn(secret, transcript)
+        self.assertIn("will be updated", transcript)
+        self.assertIn("ABAP execution: disabled (hard-refused)", transcript)
+        self.assertIn("Fiori/BSP deployment: disabled (hard-refused)", transcript)
+
+    def test_wizard_previews_existing_policy_and_preserves_password(self):
+        with self.clear_sap_env():
+            self.module.save_profile(
+                name="qas", url="https://sap.example.invalid", username="OFFLINE",
+                password="test-existing-password", client="100", verify_ssl=False,
+                allowed_packages=["ZDEV*"], allowed_namespaces=[], allow_execute=True,
+            )
+            self.module.set_global_capabilities(False, True)
+            with patch("builtins.input", side_effect=[""] * 11 + ["y"]), \
+                    patch("getpass.getpass", return_value=""), patch("builtins.print") as show:
+                config = self.module.run_configure_wizard()
+        output = str(show.call_args_list)
+        self.assertIn("Package policy: ZDEV*", output)
+        self.assertIn("Namespace policy: deny all", output)
+        self.assertIn("keep existing", output)
+        self.assertIn("Transport write: enabled (global)", output)
+        self.assertIn("transport write=enabled", output)
+        self.assertNotIn("test-existing-password", output)
+        self.assertEqual(config.allowed_packages, ["ZDEV*"])
+        self.assertEqual(config.allowed_namespaces, [])
+        self.assertEqual(config.password, "test-existing-password")
+        self.assertTrue(config.allow_execute)
+        self.assertFalse(config.verify_ssl)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,7 @@ class WattDistributionTests(unittest.TestCase):
         env.pop("_SAP_ADT_COMMAND", None)
         watt = [sys.executable, "-m", "sap_watt"]
         legacy = [sys.executable, "-m", "sap_adt.cli"]
-        for args in (["--version"], ["--help"], ["transport", "--help"]):
+        for args in (["--version"], ["--help"], ["transport", "--help"], ["configure", "--help"]):
             new = subprocess.run(watt + args, env=env, capture_output=True, encoding="utf-8", check=True)
             old = subprocess.run(legacy + args, env=env, capture_output=True, encoding="utf-8", check=True)
             self.assertEqual(new.stdout.replace("sap-watt", "sap-adt"), old.stdout)

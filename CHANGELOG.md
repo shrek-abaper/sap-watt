@@ -1,5 +1,16 @@
 # Changelog
 
+## CLI 1.7.4 / plugin/docs 1.4.7 — 2026-12-30
+
+- Expand the local `configure` wizard in both `sap-watt` and `sap-adt` to
+  confirm the environment and show independent execution and DEV-only
+  deployment permissions.
+- Preview the connection, effective permissions, and source policy before
+  saving. The password is never shown, and cancellation leaves configuration
+  and credentials unchanged. The wizard does not connect to SAP.
+- Honor explicit settings flags without opening the wizard. Updates preserve
+  unspecified TLS and capability settings on existing profiles.
+
 ## CLI 1.7.3 / plugin/docs 1.4.6 — 2026-12-24
 
 - Allow DEV Fiori deployment authorization from complete environment/dotenv

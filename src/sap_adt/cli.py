@@ -827,9 +827,9 @@ def update_cmd(check_only, major, yes):
 @click.option("--password",               default=None, help="SAP password (see security warning below)")
 @click.option("--client",                 default=None, help="SAP client number (e.g. 100)")
 @click.option("--language",               default=None, help="Language code (default: EN)")
-@click.option("--no-verify-ssl",          is_flag=True, default=False, help="Disable SSL certificate verification")
-@click.option("--allow-write/--no-allow-write",         default=False, help="Enable source code write for THIS profile (preferred)")
-@click.option("--allow-transport/--no-allow-transport", default=False, help="Enable transport writes for THIS profile (preferred)")
+@click.option("--verify-ssl/--no-verify-ssl", default=None, help="Verify SSL certificates (enabled for new profiles by default)")
+@click.option("--allow-write/--no-allow-write",         default=None, help="Enable source code write for THIS profile (preferred)")
+@click.option("--allow-transport/--no-allow-transport", default=None, help="Enable transport writes for THIS profile (preferred)")
 @click.option("--allow-debug/--no-allow-debug", default=None,
               help="Enable debugger for THIS profile only (default: disabled; "
                    "independent of writes). Can pause/run ABAP; PRD is refused.")
@@ -847,7 +847,7 @@ def update_cmd(check_only, major, yes):
               type=click.Choice(["dev", "qas", "prd"]),
               help="Logical environment (default: inferred from profile name; prd hard-refuses writes and debugging)")
 @click.option("--profile", default=None, help="Profile name to create or update (default: active profile, or 'default' on first run)")
-def configure(url, username, password, client, language, no_verify_ssl,
+def configure(url, username, password, client, language, verify_ssl,
               allow_write, allow_transport, global_allow_write,
               global_allow_transport, environment, profile, allow_debug, allow_execute, allow_fiori_deploy,
               global_allow_fiori_deploy):
@@ -869,10 +869,11 @@ def configure(url, username, password, client, language, no_verify_ssl,
     keys or none). The CLI never scans the current directory or a skill
     folder for .env files.
 
-    When called with flags the credentials are saved non-interactively —
-    useful for agent workflows. When called with no flags an interactive
-    wizard is launched instead (recommended for human use in a terminal,
-    as it avoids exposing the password in shell history).
+    With no settings flags (optionally --profile NAME), the interactive
+    wizard shows a password-free preview and asks before saving. It does
+    not connect to SAP. Manage package and namespace limits separately
+    with 'profile policy'. Settings flags save non-interactively and
+    preserve unspecified settings on existing profiles.
 
     Security note: passing --password on the command line may expose it in
     shell history and process listings. Prefer the interactive wizard or
@@ -889,7 +890,7 @@ def configure(url, username, password, client, language, no_verify_ssl,
     ABAP execution uses independent allow_execute (default false).
     --allow-execute/--no-allow-execute preserve unspecified settings.
     Complete env/dotenv connections need SAP_ALLOW_EXECUTE and explicit
-    SAP_ENVIRONMENT. Snippet execution additionally needs allow_write.
+    SAP_ENVIRONMENT.
 
     BSP deployment defaults to disabled. A profile's allow_fiori_deploy
     (including false) takes precedence over the global fallback, which
@@ -899,9 +900,11 @@ def configure(url, username, password, client, language, no_verify_ssl,
     Process variables override dotenv values; this connection mode
     does not inherit profile or global permissions.
     """
-    capability_update = any(flag is not None for flag in (
-        allow_debug, allow_execute, allow_fiori_deploy, global_allow_fiori_deploy))
-    explicit_config = any((url, username, password, client)) or capability_update
+    profile = profile or click.get_current_context().find_root().params.get("profile")
+    explicit_config = any(value is not None for value in (
+        url, username, password, client, language, verify_ssl, environment,
+        allow_write, allow_transport, allow_debug, allow_execute, allow_fiori_deploy,
+        global_allow_write, global_allow_transport, global_allow_fiori_deploy))
     if output.get_format() == "json" and not explicit_config:
         _gate(errors.CONFIRM_REQUIRED,
               "JSON configure requires explicit flags; use text mode for the interactive wizard.")
@@ -913,23 +916,8 @@ def configure(url, username, password, client, language, no_verify_ssl,
                 "the SAP_PASSWORD environment variable instead.",
                 err=True,
             )
-        # Non-interactive path: callers are agents, so failures are JSON
-        # envelopes with tiered exits (never plain text). Discrimination is
-        # by explicit connection/debug flags, not TTY state.
+        # Non-interactive errors retain their structured exit contract.
         try:
-            verify_ssl = not no_verify_ssl
-            if capability_update:
-                context = click.get_current_context()
-                profile = profile or context.find_root().params.get("profile")
-                if context.get_parameter_source("allow_write") == click.core.ParameterSource.DEFAULT:
-                    allow_write = None
-                if context.get_parameter_source("allow_transport") == click.core.ParameterSource.DEFAULT:
-                    allow_transport = None
-                if context.get_parameter_source("no_verify_ssl") == click.core.ParameterSource.DEFAULT:
-                    verify_ssl = None
-            # Profile-scoped is the default; --allow-write/--allow-transport
-            # write the profile section, the --global-* legacy flags the
-            # top-level fallback. Setting neither leaves existing values.
             def invoke_save():
                 return save_config_from_flags(
                     url=url, username=username, password=password, client=client,

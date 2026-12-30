@@ -5,6 +5,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Tuple, List, Dict, Any
+from urllib.parse import urlsplit, urlunsplit
 
 from . import credentials
 from .identity import command_name
@@ -380,13 +381,15 @@ def _migrate_plaintext_passwords(data: Dict[str, Any]) -> Dict[str, Any]:
     return data
 
 
-def _read_raw() -> Optional[Dict[str, Any]]:
+def _read_raw(*, migrate: bool = True) -> Optional[Dict[str, Any]]:
     """Load normalized v2 config dict. Returns {} when absent, None when corrupt."""
-    _migrate_old_dir_if_needed()
-    if not CONFIG_FILE.exists():
+    if migrate:
+        _migrate_old_dir_if_needed()
+    path = CONFIG_FILE if migrate or CONFIG_FILE.exists() else _OLD_CONFIG_FILE
+    if not path.exists():
         return {}
     try:
-        with open(CONFIG_FILE) as f:
+        with path.open() as f:
             data = json.load(f)
     except json.JSONDecodeError:
         return None
@@ -394,13 +397,15 @@ def _read_raw() -> Optional[Dict[str, Any]]:
         return None
     if "profiles" not in data:
         data = _migrate_flat(data)
-        _write_raw(data)
+        if migrate:
+            _write_raw(data)
     data.setdefault("version", CONFIG_VERSION)
     data.setdefault("active_profile", None)
     data.setdefault("allow_write", False)
     data.setdefault("allow_transport", False)
     data.setdefault("profiles", {})
-    _migrate_plaintext_passwords(data)
+    if migrate:
+        _migrate_plaintext_passwords(data)
     return data
 
 
@@ -836,11 +841,8 @@ def save_config_from_flags(
     # SAP_PASSWORD is accepted as a documented alternative to --password
     # (avoids exposing the password in shell history / process listings).
     # An existing keystore entry satisfies the required-field check.
-    resolved_password = (
-        password
-        or os.getenv("SAP_PASSWORD")
-        or _stored_password(name, resolved_username or "")
-    )
+    new_password = password or os.getenv("SAP_PASSWORD") or existing.get("password")
+    resolved_password = new_password or _stored_password(name, resolved_username or "")
     resolved_client = client or existing.get("client")
     resolved_language = language or existing.get("language") or "EN"
     if verify_ssl is None:
@@ -859,9 +861,8 @@ def save_config_from_flags(
         )
 
     if profile_scope:
-        # Debug-only updates pass None for unspecified write flags;
-        # explicit False still disables a profile capability.
-        w, t = allow_write, allow_transport
+        w = allow_write if existing or allow_write is not None else False
+        t = allow_transport if existing or allow_transport is not None else False
     else:
         # Legacy: top-level fallback switches; profile section inherits.
         w, t = None, None
@@ -870,7 +871,7 @@ def save_config_from_flags(
         name=name,
         url=resolved_url,
         username=resolved_username,
-        password=resolved_password,
+        password=new_password or "",
         client=resolved_client,
         language=resolved_language,
         verify_ssl=verify_ssl,
@@ -904,22 +905,37 @@ def save_config_from_flags(
     return config
 
 
-def run_configure_wizard(profile: Optional[str] = None) -> SapConfig:
-    raw = _read_raw() or {}
+def _wizard_url(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "(cannot display URL)"
+    if not parts.netloc:
+        return "(cannot display URL)"
+    authority = parts.netloc.rsplit("@", 1)[-1]
+    return urlunsplit((parts.scheme, authority, parts.path, "", ""))
+
+
+def run_configure_wizard(profile: Optional[str] = None) -> Optional[SapConfig]:
+    import getpass
+    import warnings
+
+    raw = _read_raw(migrate=False) or {}
     existing_name = raw.get("active_profile")
     default_name = profile or os.getenv("SAP_PROFILE") or existing_name or DEFAULT_PROFILE_NAME
 
-    def _prompt(label: str, default: Optional[str] = None, secret: bool = False) -> str:
-        hint = f" [{default}]" if default else ""
-        prompt_text = f"{label}{hint}: "
-        if secret:
-            import getpass
-            value = getpass.getpass(prompt_text)
-        else:
-            value = input(prompt_text)
-        return value.strip() or (default or "")
+    def _prompt(label: str, default: Optional[str] = None, display: Optional[str] = None) -> str:
+        hint = f" [{display or default}]" if default else ""
+        return input(f"{label}{hint}: ").strip() or (default or "")
 
-    print("\nSAP ADT CLI — Connection Setup")
+    def _yes_no(label: str, default: bool) -> bool:
+        while True:
+            answer = _prompt(label + " (y/n)", "y" if default else "n").lower()
+            if answer in ("y", "yes", "n", "no"):
+                return answer in ("y", "yes")
+            print("Enter y or n.")
+
+    print(f"\n{command_name()} - Connection Setup")
     print("=" * 40)
 
     name = _prompt("Profile name (e.g. dev, qas, prd)", default_name)
@@ -930,58 +946,103 @@ def run_configure_wizard(profile: Optional[str] = None) -> SapConfig:
         sys.exit(1)
 
     existing = (raw.get("profiles") or {}).get(name, {})
+    current_environment, _ = infer_environment(name, existing.get("environment"))
+    while True:
+        environment = _prompt("SAP environment (dev/qas/prd)", current_environment).lower()
+        if environment in VALID_ENVIRONMENTS:
+            break
+        print("Enter dev, qas or prd.")
 
-    url = _prompt("SAP System URL (e.g. https://my-sap.example.com:8000)", existing.get("url"))
+    existing_url = existing.get("url")
+    url = _prompt("SAP System URL (e.g. https://my-sap.example.com:8000)", existing_url,
+                  _wizard_url(existing_url) if existing_url else None).rstrip("/")
     username = _prompt("SAP Username", existing.get("username"))
-    has_stored = bool(_stored_password(name, existing.get("username") or username))
-    password_hint = "(blank = keep existing)" if has_stored else None
-    password = _prompt(f"SAP Password{(' ' + password_hint) if password_hint else ''}", secret=True)
+    legacy_password = existing.get("password")
+    has_stored = bool(legacy_password or _stored_password(name, existing.get("username") or username))
+    password_hint = " (blank = keep existing)" if has_stored else ""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass(f"SAP Password{password_hint}: ").strip()
+    except getpass.GetPassWarning:
+        print("Error: Hidden password input is unavailable; use an interactive terminal.",
+              file=sys.stderr)
+        sys.exit(1)
     client = _prompt("SAP Client (e.g. 100)", existing.get("client"))
     language = _prompt("Language code", existing.get("language") or "EN")
-    verify_ssl_raw = _prompt(
-        "Verify SSL certificate? (y/n)",
-        "y" if existing.get("verify_ssl", True) else "n",
-    )
-    verify_ssl = verify_ssl_raw.lower() not in ("n", "no", "0", "false")
-
-    environment, _ = infer_environment(name, existing.get("environment"))
-    current_allow_write, current_allow_transport, _, _ = effective_capabilities(
-        existing, raw, environment)
-    print("\nThe following switches apply to this profile.")
-    allow_write_raw = _prompt(
-        "Enable source code write (write-source, activate)? [y/N]",
-        "y" if current_allow_write else "N",
-    )
-    allow_write = allow_write_raw.lower() in ("y", "yes")
-
-    allow_transport_raw = _prompt(
-        "Enable transport write operations (create-transport, release-transport)? [y/N]",
-        "y" if current_allow_transport else "N",
-    )
-    allow_transport = allow_transport_raw.lower() in ("y", "yes")
-
-    print("\nDebugger permission applies only to this profile, independently of writes.")
-    allow_debug_raw = _prompt(
-        "Enable debugger (can pause/run application code)? [y/N]",
-        "y" if existing.get("allow_debug") is True else "N",
-    )
-    allow_debug = allow_debug_raw.lower() in ("y", "yes")
+    verify_ssl = _yes_no("Verify SSL certificate", existing.get("verify_ssl", True))
 
     if not url or not username or not (password or has_stored) or not client:
         print("Error: URL, username, password and client are all required.", file=sys.stderr)
         sys.exit(1)
 
+    def capabilities(section, env):
+        write, transport, write_source, transport_source = effective_capabilities(section, raw, env)
+        return {
+            "allow_write": (write, write_source),
+            "allow_transport": (transport, transport_source),
+            "allow_debug": effective_debug_capability(section, env),
+            "allow_execute": effective_execute_capability(section, env),
+            "allow_fiori_deploy": effective_fiori_deploy_capability(section, raw, env),
+        }
+
+    labels = {
+        "allow_write": ("Source write", "modify or activate source"),
+        "allow_transport": ("Transport write", "create, change or release transports"),
+        "allow_debug": ("ABAP debugger", "can pause/run application code"),
+        "allow_execute": ("ABAP execution", "can change business data"),
+        "allow_fiori_deploy": ("Fiori/BSP deployment", "DEV only; also requires transport approval"),
+    }
+    current = capabilities(existing, current_environment)
+    pending = {**existing, "environment": environment}
+    updates = {}
+    print("\nPermissions for this profile (operations still require their own approval):")
+    for key, (enabled, source) in capabilities(pending, environment).items():
+        if source == "hard-refused":
+            continue
+        label, detail = labels[key]
+        requested = _yes_no(f"Enable {label} ({detail})", bool(existing) and current[key][0])
+        if requested != enabled or not existing:
+            pending[key] = updates[key] = requested
+
+    print("\nConfiguration preview (local only; SAP connection not tested)")
+    print(f"Profile:             {name} (becomes active on save)")
+    print(f"Environment:         {environment}")
+    print(f"SAP URL:             {_wizard_url(url)}")
+    print(f"SAP Username:        {username}")
+    print(f"SAP Client:          {client}")
+    print(f"Language:            {language}")
+    print(f"SSL verification:    {'enabled' if verify_ssl else 'disabled'}")
+    password_action = ("will be updated" if has_stored else "will be set") if password else "keep existing"
+    print(f"SAP Password:        {password_action}")
+    for key, (enabled, source) in capabilities(pending, environment).items():
+        print(f"{labels[key][0]}: {'enabled' if enabled else 'disabled'} ({source})")
+    for key, label in (("allowed_packages", "Package policy"), ("allowed_namespaces", "Namespace policy")):
+        limit = validate_policy_list(existing.get(key), key)
+        value = "unrestricted" if limit is None else ", ".join(limit) if limit else "deny all"
+        print(f"{label}: {value}")
+    print("Edit package/namespace limits with 'profile policy'.")
+    legacy = [
+        f"{label}={'enabled' if enabled else 'disabled'}"
+        for label, enabled in (("source write", bool(raw.get("allow_write"))),
+                               ("transport write", bool(raw.get("allow_transport"))),
+                               ("Fiori/BSP deploy", raw.get("allow_fiori_deploy") is True))
+    ]
+    print(f"Legacy global fallbacks (unchanged): {', '.join(legacy)}")
+    if not _yes_no("Save this profile", False):
+        print("Cancelled. No changes saved.")
+        return None
+
     config = save_profile(
         name=name,
         url=url,
         username=username,
-        password=password,
+        password=password or legacy_password or "",
         client=client,
-        language=language or "EN",
+        language=language,
         verify_ssl=verify_ssl,
-        allow_write=allow_write,
-        allow_transport=allow_transport,
-        allow_debug=allow_debug,
+        environment=environment,
+        **updates,
     )
     print(f"\nProfile '{name}' saved to {CONFIG_FILE} (active profile: {name})")
     return config

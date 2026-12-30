@@ -29,7 +29,7 @@ before using them and do not retry them through an older compatible CLI.
 |---|---|---|
 | `status` | active profile, switches, config source (plain text) | — |
 | `update [--check] [--major] [--yes]` | explicit CLI update; same-major stable by default; no SAP configuration needed; read updating.md before applying | — |
-| `configure [--profile N]` | save a profile (flags = non-interactive JSON; no flags = interactive wizard) | — |
+| `configure [--profile N]` | preview and confirm profile setup in the wizard; settings flags save non-interactively | — |
 | `profile list\|use\|remove` | manage environments | — |
 | `profile policy [NAME] [--package GLOB] [--namespace PREFIX] [--clear-packages\|--clear-namespaces\|--reset]` | view/replace/clear restrictions for a saved profile (CLI 1.7.0+); for an environment-only connection, use `status` to see effective policy | — |
 | `mcp serve` | read-only MCP stdio JSON-RPC adapter (CLI 1.7.0+); root `--profile`/target guards apply; no SAP call during initialize | — |

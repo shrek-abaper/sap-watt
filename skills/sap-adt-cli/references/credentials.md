@@ -12,15 +12,14 @@ configuration. Ask only for missing non-secret settings:
 1. SAP System URL — include port, e.g. `https://my-sap.example.com:8000`
 2. SAP Username — dialog user, e.g. `DEVELOPER`
 3. SAP Client — 3 digits, e.g. `100`
+4. SAP environment — `dev`, `qas`, or `prd`
 
-Save non-secret fields, then have the user enter the password in the local
-hidden prompt. Never ask for it in chat or a question form.
+Have the user run the local wizard and enter the password in its hidden
+prompt. With CLI 1.7.4+, review the password-free preview and confirm before
+saving. Never ask for the password in chat or a question form.
 
 ```bash
-sap-adt configure --profile dev \
-  --url "https://my-sap-dev.example.com:8000" \
-  --username "DEVELOPER" --client "100"
-sap-adt credentials set dev        # hidden prompt
+sap-adt configure --profile dev
 ```
 
 For non-interactive setup, use a locally injected `SAP_PASSWORD` rather

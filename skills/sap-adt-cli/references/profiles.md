@@ -5,8 +5,8 @@ user names an environment. Credential storage details are in `credentials.md`.
 
 Profiles store one connection (URL/username/client/language/SSL) per system
 in `~/.sap-adt-cli/config.json`; the per-profile password lives in the
-keystore. Capabilities are profile-scoped; only write/transport support
-legacy global fallbacks. Debug permission never inherits a global switch.
+keystore. Capabilities are profile-scoped. Source/transport write and Fiori
+deployment support legacy global fallbacks; debug and execution do not.
 
 ```bash
 # Configure environments (each save activates that profile)
@@ -26,23 +26,35 @@ when `active_profile` is unset.
 
 ## Per-profile environment and capability flags
 
+`configure --profile NAME` opens the local setup wizard. With CLI 1.7.4+,
+review the
+environment (`dev|qas|prd`), connection, TLS, permissions, and source policy
+before saving. The password preview shows only whether a password will be
+set, updated, or kept. Saving requires confirmation and does not test the
+SAP connection. Package and namespace limits are managed by `profile policy`;
+the wizard does not change legacy global switches.
+
+With CLI 1.7.4+, settings flags such as `--environment qas` or `--verify-ssl` save
+non-interactively and preserve unspecified profile settings.
+
 `configure --profile NAME --allow-fiori-deploy` is a separate, default-off
 DEV-only permission (1.7.2+). Never enable it automatically. BSP deployment
-also needs transport authorization and a new interactive confirmation. No
-environment override, inherited deployment flag or unattended approval.
+also needs transport authorization and a new interactive confirmation. A
+legacy global deployment fallback applies only to explicitly marked DEV
+profiles without their own setting.
 
 Each profile section carries `environment` (`dev|qas|prd`) and its own
-`allow_write`/`allow_transport`/`allow_debug` flags. `configure --environment N` and
+capability settings. `configure --environment N` and
 `configure --allow-write/--allow-transport` write the **profile section**
 (the preferred scope). `configure --global-allow-write/--global-allow-transport`
-writes the legacy top-level fallback, used only when the profile declares
-that individual flag. Effective write/transport resolution: `environment=prd` → always refused;
+writes the legacy top-level fallback, used only when the profile does not
+declare that individual flag. Effective write/transport resolution: `environment=prd` → always refused;
 else profile value if declared; else legacy global.
 
 - Environment defaults to an inference from the profile name (`prd`/`prod`
   anywhere → `prd`, loose substring match by design; `qas`/`qa` → `qas`).
   Override with `--environment`. `status` shows the resolved value and source.
-- A prd profile hard-refuses all write/transport operations and debugger
+- A prd profile hard-refuses write, transport, ABAP execution, deployment and debugger
   setup/controls regardless of
   any flag; the env-var path requires explicit `SAP_ENVIRONMENT` to write.
 - Debug permission (CLI 1.6.1+) defaults to false, independently of writes.
